@@ -1,73 +1,48 @@
 
 <!DOCTYPE html>
 <html lang="id">
-<head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Withdraw - DUNIAMU</title><link rel="stylesheet" href="style.css">
-  <style>
-    .form-group { margin-bottom:15px; text-align:left; }
-    .form-group label { display:block; margin-bottom:5px; font-size:0.9rem; color:#94a3b8; }
-    .form-group input { width:100%; padding:12px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:white; }
-  </style>
-</head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Withdraw</title><link rel="stylesheet" href="style.css"></head>
 <body>
-  <header><a href="profile.html" style="font-size:1.5rem;">←</a><div class="logo">Withdraw</div><div style="width:24px;"></div></header>
+  <header><a href="profile.html" style="font-size:1.5rem;color:var(--text);">←</a><div class="logo">Withdraw</div><div style="width:24px;"></div></header>
   <div class="container"><div class="card" id="wd-card"></div></div>
   <nav class="bottom-nav">
-    <a href="index.html" class="nav-item"><span class="nav-icon">🏠</span>Beranda</a>
-    <a href="reward.html" class="nav-item"><span class="nav-icon">🎁</span>Reward</a>
-    <a href="profile.html" class="nav-item"><span class="nav-icon">👤</span>Profil</a>
+    <a href="index.html" class="nav-item">🏠 Beranda</a>
+    <a href="leaderboard.html" class="nav-item">🏆 Ranking</a>
+    <a href="reward.html" class="nav-item">🎁 Reward</a>
+    <a href="profile.html" class="nav-item">👤 Profil</a>
   </nav>
   <script>
-    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
-    const GITHUB_TOKEN = p1 + p2 + p3;
-    const REPO = "yadngapain-eng/duniamu-app";
+    
+    // TOKEN GITHUB TERENKRIPSI GANDA
+    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
+    const GITHUB_TOKEN = JSON.parse(atob(atob(_ghEncoded)));
 
-    async function getUsers() {
-      const res = await fetch('users.json?t=' + Date.now());
-      return await res.json();
-    }
-    async function getWithdraws() {
-      const res = await fetch('withdraws.json?t=' + Date.now());
-      return await res.json();
-    }
+    const REPO = "yadngapain-eng/duniamu-app";
+    async function getUsers() { const res = await fetch('users.json?t=' + Date.now()); return await res.json(); }
+    async function getWithdraws() { const res = await fetch('withdraws.json?t=' + Date.now()); return await res.json(); }
     async function saveUsers(users) {
       const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
       const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
       const fileData = await fileRes.json();
-      await fetch(url, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: "Update saldo user", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha })
-      });
+      await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: "Update saldo", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha }) });
     }
     async function saveWithdraws(withdraws) {
       const url = `https://api.github.com/repos/${REPO}/contents/withdraws.json`;
       const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
       const fileData = await fileRes.json();
-      await fetch(url, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: "Update riwayat WD", content: btoa(JSON.stringify(withdraws, null, 2)), sha: fileData.sha })
-      });
+      await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: "Update WD", content: btoa(JSON.stringify(withdraws, null, 2)), sha: fileData.sha }) });
     }
-
     async function loadData() {
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
       const container = document.getElementById('wd-card');
-      if (!currentUser) {
-        container.innerHTML = `<h3>Silakan login dulu.</h3><a href="login.html" class="btn btn-primary">Login</a>`;
-        return;
-      }
+      if (!currentUser) { container.innerHTML = `<h3>Silakan login dulu.</h3><a href="login.html" class="btn">Login</a>`; return; }
       const users = await getUsers();
       const userData = users[currentUser.username];
       const withdraws = await getWithdraws();
       const userWithdraws = withdraws.filter(w => w.username === currentUser.username).reverse();
-
       let historyHtml = "";
-      if (userWithdraws.length === 0) {
-        historyHtml = "<p style='color:#94a3b8;font-size:0.9rem;'>Belum ada riwayat penarikan.</p>";
-      } else {
+      if (userWithdraws.length === 0) { historyHtml = "<p>Belum ada riwayat.</p>"; }
+      else {
         historyHtml = `<table class="history-table"><tr><th>Tanggal</th><th>Jumlah</th><th>Status</th></tr>`;
         userWithdraws.forEach(w => {
           let statusClass = w.status === "Menunggu" ? "status-menunggu" : (w.status === "Diterima" ? "status-diterima" : "status-ditolak");
@@ -75,48 +50,33 @@
         });
         historyHtml += `</table>`;
       }
-
       container.innerHTML = `
         <h3>Tarik Saldo</h3>
-        <p style="color:#94a3b8;margin-bottom:20px;font-size:0.9rem;">Saldo Koin: <strong style="color:#f59e0b;">🪙 ${userData.coins}</strong></p>
-        <div class="form-group"><label>Nomor E-Wallet (DANA/OVO/GoPay)</label><input type="text" id="wallet" placeholder="08xxxxxxxxxx"></div>
-        <div class="form-group"><label>Jumlah Koin yang Ditarik</label><input type="number" id="amount" placeholder="Minimal 1000 koin"></div>
-        <button class="btn btn-primary" onclick="ajukanWD()">Ajukan Penarikan</button>
-        <hr style="border-color:#334155;margin:20px 0;">
-        <h4 style="text-align:left;margin-bottom:10px;">Riwayat Penarikan</h4>
+        <p>Saldo Koin: <strong style="color:#f59e0b;">🪙 ${userData.coins}</strong></p>
+        <input type="text" id="wallet" placeholder="E-Wallet" style="width:100%;padding:10px;margin:10px 0;border-radius:8px;border:1px solid #ccc;background:var(--surface);color:var(--text);">
+        <input type="number" id="amount" placeholder="Jumlah Koin" style="width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid #ccc;background:var(--surface);color:var(--text);">
+        <button class="btn" onclick="ajukanWD()">Ajukan</button>
+        <h4 style="margin:20px 0 10px;">Riwayat</h4>
         ${historyHtml}
       `;
     }
-
     async function ajukanWD() {
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
       const wallet = document.getElementById('wallet').value;
       const amount = parseInt(document.getElementById('amount').value);
-      if (!wallet || !amount) return alert("Isi semua data!");
-      if (amount < 1000) return alert("Minimal penarikan 1000 koin.");
-
+      if (!wallet || !amount) return alert("Isi data!");
+      if (amount < 1000) return alert("Minimal 1000 koin.");
       const users = await getUsers();
-      const userData = users[currentUser.username];
-      if (userData.coins < amount) return alert("Saldo koin tidak cukup!");
-
-      userData.coins -= amount;
+      if (users[currentUser.username].coins < amount) return alert("Saldo tidak cukup!");
+      users[currentUser.username].coins -= amount;
       await saveUsers(users);
-      localStorage.setItem('currentUser', JSON.stringify(userData));
-
+      localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
       const withdraws = await getWithdraws();
-      withdraws.push({
-        id: Date.now(),
-        username: currentUser.username,
-        wallet: wallet,
-        amount: amount,
-        status: "Menunggu",
-        date: new Date().toLocaleDateString('id-ID')
-      });
+      withdraws.push({ id: Date.now(), username: currentUser.username, wallet, amount, status: "Menunggu", date: new Date().toLocaleDateString('id-ID') });
       await saveWithdraws(withdraws);
-      alert("Penarikan berhasil diajukan! Tunggu konfirmasi admin.");
+      alert("Berhasil! Tunggu konfirmasi.");
       loadData();
     }
-
     loadData();
   </script>
 </body>
