@@ -1,16 +1,1 @@
-[
-  {
-    "id": 1,
-    "title": "Petualangan Di Jupiter",
-    "genre": "Fantasi",
-    "cover": "https://images.unsplash.com/photo-1544947950-fa07a98d237f?q=80&w=300&auto=format&fit=crop",
-    "content": "Di suatu malam yang sunyi..."
-  },
-  {
-    "id": 2,
-    "title": "Rahasia Bintang",
-    "genre": "Romantis",
-    "cover": "https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=300&auto=format&fit=crop",
-    "content": "Bintang selalu menyimpan rahasia..."
-  }
-]
+[{"id": 1, "title": "Petualangan Di Jupiter", "genre": "Fantasi", "cover": "https://images.unsplash.com/photo-1544947950-fa07a98d237f?q=80&w=300&auto=format&fit=crop", "sinopsis": "Sebuah meteorit jatuh di Bumi dan membawa seorang remaja ke planet Jupiter. Di sana, ia menemukan peradaban alien kuno dan harus menyelamatkan Bumi dari invasi.", "bab": [{"judul": "Bab 1: Awal Mula", "isi": "Di suatu malam yang sunyi, langit berbintang terlihat sangat terang. Aku memandang ke arah Jupiter yang bersinar kemerahan. Tiba-tiba, sebuah cahaya terang melesat dari arah bintang tersebut..."}, {"judul": "Bab 2: Jatuhnya Meteorit", "isi": "Aku berlari ke arah jatuhnya cahaya itu. Sebuah batu meteorit bercahaya biru kini berada di depanku. Saat kusentuh, tubuhku terasa melayang..."}]}, {"id": 2, "title": "Rahasia Bintang", "genre": "Romantis", "cover": "https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=300&auto=format&fit=crop", "sinopsis": "Kisah cinta antara seorang astronom muda dan seorang gadis misterius yang datang dari bintang. Rahasia yang terungkap akan mengubah hidup mereka selamanya.", "bab": [{"judul": "Bab 1: Pertemuan", "isi": "Malam itu, aku sedang mengamati bintang di observatorium. Sebuah cahaya aneh mendekat dan berubah menjadi sosok gadis cantik..."}]}]
