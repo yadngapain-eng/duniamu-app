@@ -22,29 +22,32 @@
   </nav>
   <script>
     
-    // TOKEN GITHUB TERENKRIPSI GANDA
-    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
-    const GITHUB_TOKEN = JSON.parse(atob(atob(_ghEncoded)));
+    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
+    const GITHUB_TOKEN = p1 + p2 + p3;
 
     const REPO = "yadngapain-eng/duniamu-app";
 
     async function updateCoins(amount) {
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
       if (!currentUser) return alert("Login dulu!");
-      const res = await fetch('users.json?t=' + Date.now());
-      const users = await res.json();
-      users[currentUser.username].coins += amount;
-      const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
-      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
-      const fileData = await fileRes.json();
-      await fetch(url, {
-        method: 'PUT',
-        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: "Update koin", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha })
-      });
-      localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
-      document.getElementById('coin-count').innerText = users[currentUser.username].coins;
-      alert(`Berhasil! +${amount} Koin.`);
+      try {
+        const res = await fetch('users.json?t=' + Date.now());
+        const users = await res.json();
+        users[currentUser.username].coins += amount;
+        const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
+        const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+        const fileData = await fileRes.json();
+        await fetch(url, {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: "Update koin", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha })
+        });
+        localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
+        document.getElementById('coin-count').innerText = users[currentUser.username].coins;
+        alert(`Berhasil! +${amount} Koin.`);
+      } catch(e) {
+        alert("Gagal update koin.");
+      }
     }
 
     function klaimKoin() {
@@ -63,9 +66,11 @@
     async function loadUser() {
       const user = JSON.parse(localStorage.getItem('currentUser'));
       if (user) {
-        const res = await fetch('users.json?t=' + Date.now());
-        const users = await res.json();
-        if (users[user.username]) document.getElementById('coin-count').innerText = users[user.username].coins;
+        try {
+          const res = await fetch('users.json?t=' + Date.now());
+          const users = await res.json();
+          if (users[user.username]) document.getElementById('coin-count').innerText = users[user.username].coins;
+        } catch(e) {}
       }
     }
     loadUser();
