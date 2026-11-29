@@ -84,28 +84,46 @@
       }
     }
 
+    
     async function selesaiBaca() {
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
       if (!currentUser) return alert("Silakan login dulu!");
+      
       try {
         const res = await fetch('users.json?t=' + Date.now());
         const users = await res.json();
+        
+        if (!users[currentUser.username]) return alert("User tidak ditemukan.");
+        
         users[currentUser.username].coins += 20;
+        
         const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
         const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+        
+        if (!fileRes.ok) throw new Error("Gagal ambil SHA.");
+        
         const fileData = await fileRes.json();
-        await fetch(url, {
+        
+        const putRes = await fetch(url, {
           method: 'PUT',
           headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: "Update koin", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha })
+          body: JSON.stringify({ 
+            message: "Update koin", 
+            content: btoa(JSON.stringify(users, null, 2)), 
+            sha: fileData.sha 
+          })
         });
+        
+        if (!putRes.ok) throw new Error("Gagal update ke GitHub.");
+        
         localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
         alert("Berhasil! +20 Koin.");
         window.location.href = "index.html";
       } catch(e) {
-        alert("Gagal klaim koin. Coba lagi.");
+        alert("Gagal klaim koin: " + e.message);
       }
     }
+    
 
     document.getElementById('claim-btn').addEventListener('click', selesaiBaca);
     loadBab();
