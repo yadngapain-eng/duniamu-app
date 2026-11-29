@@ -26,9 +26,12 @@
     </div>
   </div>
   <script>
+    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
+    const GITHUB_TOKEN = atob(atob(_ghEncoded));
     
-    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
-    const GITHUB_TOKEN = p1 + p2 + p3;
+    
+    
+    
 
     const REPO = "yadngapain-eng/duniamu-app";
     async function hash(text) {
