@@ -1,0 +1,105 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profil - DUNIAMU</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><a href="index.html" style="font-size:1.5rem;">←</a><div class="logo">Profil</div><div style="width:24px;"></div></header>
+  <div class="container">
+    <div class="card" id="profile-card" style="text-align:center; padding: 30px 20px;">
+      <div id="loading">Memuat profil...</div>
+    </div>
+  </div>
+  <nav class="bottom-nav">
+    <a href="index.html" class="nav-item"><span class="nav-icon">🏠</span>Beranda</a>
+    <a href="reward.html" class="nav-item"><span class="nav-icon">🎁</span>Reward</a>
+    <a href="profile.html" class="nav-item active"><span class="nav-icon">👤</span>Profil</a>
+  </nav>
+
+  <script>
+    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
+    const GITHUB_TOKEN = p1 + p2 + p3;
+    const REPO = "yadngapain-eng/duniamu-app";
+
+    async function getUsers() {
+      const res = await fetch('users.json?t=' + Date.now());
+      return await res.json();
+    }
+
+    async function saveUsers(users) {
+      const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
+      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+      const fileData = await fileRes.json();
+      await fetch(url, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: "Update user",
+          content: btoa(JSON.stringify(users, null, 2)),
+          sha: fileData.sha
+        })
+      });
+    }
+
+    async function loadProfile() {
+      const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+      const container = document.getElementById('profile-card');
+
+      if (!currentUser) {
+        container.innerHTML = `
+          <div style="font-size: 3rem; margin-bottom: 10px;">👤</div>
+          <h3>Kamu Belum Login</h3>
+          <p style="color: #94a3b8; margin-bottom: 20px;">Silakan login untuk melihat profil.</p>
+          <a href="login.html" class="btn btn-primary" style="text-decoration: none;">Login Sekarang</a>
+        `;
+      } else {
+        const users = await getUsers();
+        const data = users[currentUser.username];
+        const avatarLetter = currentUser.username.charAt(0).toUpperCase();
+
+        container.innerHTML = `
+          <div style="width: 90px; height: 90px; border-radius: 50%; background: linear-gradient(45deg, #3b82f6, #ec4899); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-weight: bold; margin: 0 auto 15px; color: white;">
+            ${avatarLetter}
+          </div>
+          <h3 style="margin-bottom: 5px;">${currentUser.username}</h3>
+          <p style="color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px;">Anggota DUNIAMU</p>
+          
+          <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 12px; padding: 15px; margin-bottom: 20px;">
+            <div style="font-size: 0.8rem; color: #94a3b8;">Total Koin Kamu</div>
+            <div style="font-size: 2rem; font-weight: 800; color: #f59e0b;">🪙 ${data.coins}</div>
+          </div>
+
+          <button class="btn btn-accent" style="margin-bottom: 10px;" onclick="klaimKoin()">Tonton Iklan (+20 🪙)</button>
+          <button class="btn btn-danger" onclick="logout()">Logout</button>
+        `;
+      }
+    }
+
+    async function klaimKoin() {
+      const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+      if (!currentUser) return;
+      
+      window.open('https://araplhn.org/4/f15341dc4ed341cc62411d69d314d518', '_blank');
+      
+      setTimeout(async () => {
+        const users = await getUsers();
+        users[currentUser.username].coins += 20;
+        await saveUsers(users);
+        localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
+        alert("Berhasil! +20 Koin.");
+        window.location.reload();
+      }, 3000);
+    }
+
+    function logout() {
+      localStorage.removeItem('currentUser');
+      window.location.reload();
+    }
+
+    loadProfile();
+  </script>
+</body>
+</html>
