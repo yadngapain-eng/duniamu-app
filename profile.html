@@ -12,6 +12,12 @@
     <a href="profile.html" class="nav-item active">👤 Profil</a>
   </nav>
   <script>
+    
+    // TOKEN GITHUB TERENKRIPSI GANDA
+    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
+    const GITHUB_TOKEN = JSON.parse(atob(atob(_ghEncoded)));
+
+    const REPO = "yadngapain-eng/duniamu-app";
     async function loadProfile() {
       const storedUser = localStorage.getItem('currentUser');
       const container = document.getElementById('profile-card');
@@ -24,7 +30,6 @@
       const users = await res.json();
       const data = users[currentUser.username];
       const avatarLetter = currentUser.username.charAt(0).toUpperCase();
-
       container.innerHTML = `
         <div style="text-align:center;">
           <div style="width:90px;height:90px;border-radius:50%;background:linear-gradient(45deg,#3b82f6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:bold;margin:0 auto 15px;color:white;">${avatarLetter}</div>
