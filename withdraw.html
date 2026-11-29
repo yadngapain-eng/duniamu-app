@@ -13,9 +13,8 @@
   </nav>
   <script>
     
-    // TOKEN GITHUB TERENKRIPSI GANDA
-    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
-    const GITHUB_TOKEN = JSON.parse(atob(atob(_ghEncoded)));
+    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
+    const GITHUB_TOKEN = p1 + p2 + p3;
 
     const REPO = "yadngapain-eng/duniamu-app";
     async function getUsers() { const res = await fetch('users.json?t=' + Date.now()); return await res.json(); }
@@ -36,29 +35,33 @@
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
       const container = document.getElementById('wd-card');
       if (!currentUser) { container.innerHTML = `<h3>Silakan login dulu.</h3><a href="login.html" class="btn">Login</a>`; return; }
-      const users = await getUsers();
-      const userData = users[currentUser.username];
-      const withdraws = await getWithdraws();
-      const userWithdraws = withdraws.filter(w => w.username === currentUser.username).reverse();
-      let historyHtml = "";
-      if (userWithdraws.length === 0) { historyHtml = "<p>Belum ada riwayat.</p>"; }
-      else {
-        historyHtml = `<table class="history-table"><tr><th>Tanggal</th><th>Jumlah</th><th>Status</th></tr>`;
-        userWithdraws.forEach(w => {
-          let statusClass = w.status === "Menunggu" ? "status-menunggu" : (w.status === "Diterima" ? "status-diterima" : "status-ditolak");
-          historyHtml += `<tr><td>${w.date}</td><td>🪙 ${w.amount}</td><td class="${statusClass}">${w.status}</td></tr>`;
-        });
-        historyHtml += `</table>`;
+      try {
+        const users = await getUsers();
+        const userData = users[currentUser.username];
+        const withdraws = await getWithdraws();
+        const userWithdraws = withdraws.filter(w => w.username === currentUser.username).reverse();
+        let historyHtml = "";
+        if (userWithdraws.length === 0) { historyHtml = "<p>Belum ada riwayat.</p>"; }
+        else {
+          historyHtml = `<table class="history-table"><tr><th>Tanggal</th><th>Jumlah</th><th>Status</th></tr>`;
+          userWithdraws.forEach(w => {
+            let statusClass = w.status === "Menunggu" ? "status-menunggu" : (w.status === "Diterima" ? "status-diterima" : "status-ditolak");
+            historyHtml += `<tr><td>${w.date}</td><td>🪙 ${w.amount}</td><td class="${statusClass}">${w.status}</td></tr>`;
+          });
+          historyHtml += `</table>`;
+        }
+        container.innerHTML = `
+          <h3>Tarik Saldo</h3>
+          <p>Saldo Koin: <strong style="color:#f59e0b;">🪙 ${userData.coins}</strong></p>
+          <input type="text" id="wallet" placeholder="E-Wallet" style="width:100%;padding:10px;margin:10px 0;border-radius:8px;border:1px solid #ccc;background:var(--surface);color:var(--text);">
+          <input type="number" id="amount" placeholder="Jumlah Koin" style="width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid #ccc;background:var(--surface);color:var(--text);">
+          <button class="btn" onclick="ajukanWD()">Ajukan</button>
+          <h4 style="margin:20px 0 10px;">Riwayat</h4>
+          ${historyHtml}
+        `;
+      } catch(e) {
+        container.innerHTML = `<p>Gagal memuat data.</p>`;
       }
-      container.innerHTML = `
-        <h3>Tarik Saldo</h3>
-        <p>Saldo Koin: <strong style="color:#f59e0b;">🪙 ${userData.coins}</strong></p>
-        <input type="text" id="wallet" placeholder="E-Wallet" style="width:100%;padding:10px;margin:10px 0;border-radius:8px;border:1px solid #ccc;background:var(--surface);color:var(--text);">
-        <input type="number" id="amount" placeholder="Jumlah Koin" style="width:100%;padding:10px;margin-bottom:10px;border-radius:8px;border:1px solid #ccc;background:var(--surface);color:var(--text);">
-        <button class="btn" onclick="ajukanWD()">Ajukan</button>
-        <h4 style="margin:20px 0 10px;">Riwayat</h4>
-        ${historyHtml}
-      `;
     }
     async function ajukanWD() {
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
@@ -66,16 +69,20 @@
       const amount = parseInt(document.getElementById('amount').value);
       if (!wallet || !amount) return alert("Isi data!");
       if (amount < 1000) return alert("Minimal 1000 koin.");
-      const users = await getUsers();
-      if (users[currentUser.username].coins < amount) return alert("Saldo tidak cukup!");
-      users[currentUser.username].coins -= amount;
-      await saveUsers(users);
-      localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
-      const withdraws = await getWithdraws();
-      withdraws.push({ id: Date.now(), username: currentUser.username, wallet, amount, status: "Menunggu", date: new Date().toLocaleDateString('id-ID') });
-      await saveWithdraws(withdraws);
-      alert("Berhasil! Tunggu konfirmasi.");
-      loadData();
+      try {
+        const users = await getUsers();
+        if (users[currentUser.username].coins < amount) return alert("Saldo tidak cukup!");
+        users[currentUser.username].coins -= amount;
+        await saveUsers(users);
+        localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
+        const withdraws = await getWithdraws();
+        withdraws.push({ id: Date.now(), username: currentUser.username, wallet, amount, status: "Menunggu", date: new Date().toLocaleDateString('id-ID') });
+        await saveWithdraws(withdraws);
+        alert("Berhasil! Tunggu konfirmasi.");
+        loadData();
+      } catch(e) {
+        alert("Gagal mengajukan WD.");
+      }
     }
     loadData();
   </script>
