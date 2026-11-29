@@ -1,0 +1,52 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detail Novel - DUNIAMU</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><a href="index.html" style="font-size:1.5rem;">←</a><div class="logo">Detail Novel</div><div style="width:24px;"></div></header>
+  <div class="container" id="detail-container">
+    <div class="skeleton" style="height:300px;margin-bottom:20px;"></div>
+  </div>
+  <nav class="bottom-nav">
+    <a href="index.html" class="nav-item active"><span class="nav-icon">🏠</span>Beranda</a>
+    <a href="reward.html" class="nav-item"><span class="nav-icon">🎁</span>Reward</a>
+    <a href="profile.html" class="nav-item"><span class="nav-icon">👤</span>Profil</a>
+  </nav>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const novelId = urlParams.get('id');
+
+    async function loadDetail() {
+      const res = await fetch('novels.json?t=' + Date.now());
+      const novels = await res.json();
+      const novel = novels.find(n => n.id == novelId);
+      
+      if (!novel) {
+        document.getElementById('detail-container').innerHTML = '<p>Novel tidak ditemukan.</p>';
+        return;
+      }
+
+      let babList = '';
+      novel.bab.forEach((b, i) => {
+        babList += `<div class="card" style="cursor:pointer;" onclick="window.location.href='reader.html?id=${novel.id}&bab=${i}'">
+          <div style="font-weight:bold;">${b.judul}</div>
+        </div>`;
+      });
+
+      document.getElementById('detail-container').innerHTML = `
+        <img src="${novel.cover}" style="width:100%;border-radius:16px;margin-bottom:20px;max-height:400px;object-fit:cover;">
+        <h2>${novel.title}</h2>
+        <span style="background:var(--surface);padding:4px 12px;border-radius:20px;font-size:0.8rem;color:var(--primary);">${novel.genre}</span>
+        <p style="margin:15px 0;color:#94a3b8;line-height:1.6;">${novel.sinopsis || 'Sinopsis belum tersedia.'}</p>
+        <h3 style="margin-bottom:10px;">Daftar Bab</h3>
+        ${babList}
+      `;
+    }
+
+    loadDetail();
+  </script>
+</body>
+</html>
