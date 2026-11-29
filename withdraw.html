@@ -31,7 +31,7 @@
 
   <script>
     const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
-    const GITHUB_TOKEN = p1 + p2 + p3;
+    const API_TOKEN = p1 + p2 + p3;
     const REPO = "yadngapain-eng/duniamu-app";
 
     async function getUsers() {
@@ -46,22 +46,22 @@
 
     async function saveUsers(users) {
       const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
-      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${API_TOKEN}` } });
       const fileData = await fileRes.json();
       await fetch(url, {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${API_TOKEN}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: "Update saldo user", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha })
       });
     }
 
     async function saveWithdraws(withdraws) {
       const url = `https://api.github.com/repos/${REPO}/contents/withdraws.json`;
-      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${API_TOKEN}` } });
       const fileData = await fileRes.json();
       await fetch(url, {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${API_TOKEN}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: "Update riwayat WD", content: btoa(JSON.stringify(withdraws, null, 2)), sha: fileData.sha })
       });
     }
@@ -80,7 +80,6 @@
       const withdraws = await getWithdraws();
       const userWithdraws = withdraws.filter(w => w.username === currentUser.username).reverse();
 
-      // Buat Tabel Riwayat
       let historyHtml = "";
       if (userWithdraws.length === 0) {
         historyHtml = "<p style='color:#94a3b8; font-size:0.9rem;'>Belum ada riwayat penarikan.</p>";
@@ -132,26 +131,23 @@
 
         if (userData.coins < amount) return alert("Saldo koin tidak cukup!");
 
-        // Kurangi saldo user
         userData.coins -= amount;
         await saveUsers(users);
         localStorage.setItem('currentUser', JSON.stringify(userData));
 
-        // Tambahkan ke riwayat WD
         const withdraws = await getWithdraws();
-        const newWD = {
+        withdraws.push({
           id: Date.now(),
           username: currentUser.username,
           wallet: wallet,
           amount: amount,
           status: "Menunggu",
           date: new Date().toLocaleDateString('id-ID')
-        };
-        withdraws.push(newWD);
+        });
         await saveWithdraws(withdraws);
 
         alert("Penarikan berhasil diajukan! Silakan tunggu konfirmasi admin.");
-        loadData(); // Muat ulang halaman
+        loadData();
       } catch (e) {
         alert("Gagal mengajukan WD: " + e.message);
       }
