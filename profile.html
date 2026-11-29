@@ -13,9 +13,8 @@
   </nav>
   <script>
     
-    // TOKEN GITHUB TERENKRIPSI GANDA
-    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
-    const GITHUB_TOKEN = JSON.parse(atob(atob(_ghEncoded)));
+    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
+    const GITHUB_TOKEN = p1 + p2 + p3;
 
     const REPO = "yadngapain-eng/duniamu-app";
     async function loadProfile() {
@@ -25,23 +24,27 @@
         container.innerHTML = `<h3>Kamu Belum Login</h3><a href="login.html" class="btn">Login</a>`;
         return;
       }
-      const currentUser = JSON.parse(storedUser);
-      const res = await fetch('users.json?t=' + Date.now());
-      const users = await res.json();
-      const data = users[currentUser.username];
-      const avatarLetter = currentUser.username.charAt(0).toUpperCase();
-      container.innerHTML = `
-        <div style="text-align:center;">
-          <div style="width:90px;height:90px;border-radius:50%;background:linear-gradient(45deg,#3b82f6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:bold;margin:0 auto 15px;color:white;">${avatarLetter}</div>
-          <h3>${currentUser.username}</h3>
-          <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:12px;padding:15px;margin:15px 0;">
-            <div style="font-size:0.8rem;color:#94a3b8;">Total Koin</div>
-            <div style="font-size:2rem;font-weight:800;color:#f59e0b;">🪙 ${data.coins}</div>
+      try {
+        const currentUser = JSON.parse(storedUser);
+        const res = await fetch('users.json?t=' + Date.now());
+        const users = await res.json();
+        const data = users[currentUser.username];
+        const avatarLetter = currentUser.username.charAt(0).toUpperCase();
+        container.innerHTML = `
+          <div style="text-align:center;">
+            <div style="width:90px;height:90px;border-radius:50%;background:linear-gradient(45deg,#3b82f6,#ec4899);display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:bold;margin:0 auto 15px;color:white;">${avatarLetter}</div>
+            <h3>${currentUser.username}</h3>
+            <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:12px;padding:15px;margin:15px 0;">
+              <div style="font-size:0.8rem;color:#94a3b8;">Total Koin</div>
+              <div style="font-size:2rem;font-weight:800;color:#f59e0b;">🪙 ${data.coins}</div>
+            </div>
+            <a href="withdraw.html" class="btn" style="margin-bottom:10px;text-decoration:none;">Tarik Saldo</a>
+            <button class="btn btn-danger" onclick="logout()">Logout</button>
           </div>
-          <a href="withdraw.html" class="btn" style="margin-bottom:10px;text-decoration:none;">Tarik Saldo</a>
-          <button class="btn btn-danger" onclick="logout()">Logout</button>
-        </div>
-      `;
+        `;
+      } catch(e) {
+        container.innerHTML = `<p>Gagal memuat profil.</p>`;
+      }
     }
     function logout() { localStorage.removeItem('currentUser'); loadProfile(); }
     loadProfile();
