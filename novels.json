@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "title": "Petualangan Di Jupiter",
+    "genre": "Fantasi",
+    "cover": "https://images.unsplash.com/photo-1544947950-fa07a98d237f?q=80&w=300&auto=format&fit=crop",
+    "content": "Di suatu malam yang sunyi..."
+  },
+  {
+    "id": 2,
+    "title": "Rahasia Bintang",
+    "genre": "Romantis",
+    "cover": "https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=300&auto=format&fit=crop",
+    "content": "Bintang selalu menyimpan rahasia..."
+  }
+]

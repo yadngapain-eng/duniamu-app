@@ -1,33 +1,55 @@
 
 <!DOCTYPE html>
 <html lang="id">
-<head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Reward - DUNIAMU</title>
-  <link rel="stylesheet" href="style.css">
-</head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Reward - DUNIAMU</title><link rel="stylesheet" href="style.css"></head>
 <body>
-  <header><a href="index.html" style="font-size:1.5rem;">←</a><div class="logo">Reward</div><div style="width:24px;"></div></header>
+  <header><a href="index.html" style="font-size:1.5rem;">←</a><div class="logo">Reward</div></header>
   <div class="container">
     <div class="card" style="text-align:center;">
-      <h3>Klaim Koin Gratis</h3>
-      <p style="color: var(--muted); margin: 10px 0;">Tonton iklan singkat untuk mendapatkan 20 Koin.</p>
-      <button class="btn btn-accent" onclick="klaimKoin()">Tonton Iklan (+20 🪙)</button>
+      <h3>Tonton Iklan</h3>
+      <p>Dapatkan 20 Koin!</p>
+      <button class="btn btn-accent" onclick="klaimKoin()">Tonton (+20 🪙)</button>
     </div>
   </div>
   <nav class="bottom-nav">
-    <a href="index.html" class="nav-item"><span class="nav-icon">🏠</span>Beranda</a>
-    <a href="reward.html" class="nav-item active"><span class="nav-icon">🎁</span>Reward</a>
-    <a href="profile.html" class="nav-item"><span class="nav-icon">👤</span>Profil</a>
+    <a href="index.html" class="nav-item">🏠 Beranda</a>
+    <a href="reward.html" class="nav-item active">🎁 Reward</a>
+    <a href="login.html" class="nav-item">👤 Akun</a>
   </nav>
   <script>
-    function klaimKoin() {
+    async function getUsers() {
+      const res = await fetch('users.json?t=' + Date.now());
+      return await res.json();
+    }
+    
+    async function klaimKoin() {
+      const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+      if (!currentUser) return alert("Silakan login dulu!");
+      
       window.open('https://araplhn.org/4/f15341dc4ed341cc62411d69d314d518', '_blank');
-      setTimeout(() => {
-        let coins = parseInt(localStorage.getItem("duniamu_coins")) || 0;
-        coins += 20;
-        localStorage.setItem("duniamu_coins", coins);
-        alert("Berhasil! +20 Koin ditambahkan.");
+      
+      setTimeout(async () => {
+        const users = await getUsers();
+        users[currentUser.username].coins += 20; // Tambah koin
+        
+        // Simpan ke GitHub
+        const GITHUB_TOKEN = "MASUKKAN_TOKEN_GITHUB_DENGAN_IZIN_WRITE"; 
+        const url = "https://api.github.com/repos/yadngapain-eng/duniamu-app/contents/users.json";
+        const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+        const fileData = await fileRes.json();
+        
+        await fetch(url, {
+          method: 'PUT',
+          headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: "Tambah koin",
+            content: btoa(JSON.stringify(users, null, 2)),
+            sha: fileData.sha
+          })
+        });
+        
+        localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
+        alert("Berhasil! +20 Koin.");
         window.location.href = "index.html";
       }, 3000);
     }

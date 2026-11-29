@@ -1,61 +1,77 @@
 
 <!DOCTYPE html>
 <html lang="id">
-<head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login - DUNIAMU</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-    body { background: #ffffff; color: #1e293b; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
-    .logo { font-size: 2rem; color: #2563eb; font-weight: 800; margin-bottom: 40px; }
-    .input-group { width: 100%; max-width: 350px; margin-bottom: 15px; }
-    .input-group input { width: 100%; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 1rem; outline: none; }
-    .input-group input:focus { border-color: #2563eb; }
-    .btn-login { width: 100%; max-width: 350px; padding: 16px; border-radius: 12px; border: none; background: #2563eb; color: white; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 10px; }
-    .btn-google { width: 100%; max-width: 350px; padding: 14px; border-radius: 12px; border: 1px solid #e2e8f0; background: white; display: flex; justify-content: center; align-items: center; gap: 10px; font-weight: 600; color: #475569; cursor: pointer; margin-top: 15px; }
-    .btn-google img { width: 20px; height: 20px; }
-    #error-msg { color: #ef4444; font-size: 0.9rem; margin-top: 15px; display: none; text-align: center; }
-  </style>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Login - DUNIAMU</title>
+<style>
+  body { background: #fff; color: #1e293b; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; font-family: sans-serif; padding: 20px; }
+  .logo { font-size: 2rem; color: #2563eb; font-weight: bold; margin-bottom: 20px; }
+  input { width: 100%; max-width: 300px; padding: 12px; margin-bottom: 10px; border-radius: 8px; border: 1px solid #ccc; }
+  button { width: 100%; max-width: 300px; padding: 12px; background: #2563eb; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+</style>
 </head>
 <body>
   <div class="logo">DUNIAMU</div>
-  <div class="input-group"><input type="email" id="email" placeholder="Email"></div>
-  <div class="input-group"><input type="password" id="password" placeholder="Kata Sandi"></div>
-  <button class="btn-login" id="btn-email">Masuk</button>
-  <div style="margin: 20px 0; color: #94a3b8;">Atau</div>
-  <button class="btn-google" id="btn-google">
-    <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"> Login dengan Google
-  </button>
-  <div id="error-msg"></div>
+  <input type="text" id="username" placeholder="Username">
+  <input type="password" id="password" placeholder="Kata Sandi">
+  <button onclick="register()">Daftar Akun Baru</button>
+  <button onclick="login()" style="background: #10b981;">Masuk</button>
+  <p style="font-size: 0.8rem; color: #666; text-align: center;">Catatan: Data disimpan di GitHub. <br>Pastikan repo kamu Public.</p>
 
-  <script type="module">
-    import { auth } from './firebase-config.js';
-    import { GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+  <script>
+    async function hash(text) {
+      const msgBuffer = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
 
-    const errorMsg = document.getElementById('error-msg');
+    async function getUsers() {
+      const res = await fetch('users.json?t=' + Date.now()); // Paksa ambil data baru
+      return await res.json();
+    }
 
-    document.getElementById('btn-email').addEventListener('click', async () => {
-      const email = document.getElementById('email').value;
-      const password = document.getElementById('password').value;
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-        window.location.href = "profile.html";
-      } catch (e) {
-        errorMsg.style.display = 'block';
-        errorMsg.innerText = "Email atau sandi salah.";
-      }
-    });
+    async function register() {
+      const user = document.getElementById('username').value;
+      const pass = document.getElementById('password').value;
+      if (!user || !pass) return alert("Isi semua data!");
+      
+      const users = await getUsers();
+      if (users[user]) return alert("Username sudah dipakai!");
+      
+      users[user] = { password: await hash(pass), coins: 100 };
+      
+      // Kirim update ke GitHub (via API)
+      // BUTUH TOKEN GITHUB DENGAN IZIN "contents: write"
+      const GITHUB_TOKEN = "MASUKKAN_TOKEN_GITHUB_DENGAN_IZIN_WRITE"; 
+      const url = "https://api.github.com/repos/yadngapain-eng/duniamu-app/contents/users.json";
+      
+      // Ambil file sha (wajib untuk update)
+      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+      const fileData = await fileRes.json();
+      
+      const payload = {
+        message: "Update user",
+        content: btoa(JSON.stringify(users, null, 2)),
+        sha: fileData.sha
+      };
+      
+      const res = await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      
+      if (res.ok) alert("Akun dibuat! Silakan login.");
+      else alert("Gagal daftar. Hubungi admin.");
+    }
 
-    document.getElementById('btn-google').addEventListener('click', async () => {
-      try {
-        const provider = new GoogleAuthProvider();
-        await signInWithPopup(auth, provider);
-        window.location.href = "profile.html";
-      } catch (e) {
-        errorMsg.style.display = 'block';
-        errorMsg.innerText = "Gagal login: " + e.message;
-      }
-    });
+    async function login() {
+      const user = document.getElementById('username').value;
+      const pass = document.getElementById('password').value;
+      const users = await getUsers();
+      
+      if (!users[user]) return alert("Username tidak ditemukan!");
+      if (users[user].password !== await hash(pass)) return alert("Sandi salah!");
+      
+      localStorage.setItem('currentUser', JSON.stringify({ username: user, coins: users[user].coins }));
+      window.location.href = 'index.html';
+    }
   </script>
 </body>
 </html>

@@ -3,37 +3,31 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DUNIAMU - Beranda</title>
-  <link rel="stylesheet" href="style.css">
-  <script data-cfasync="false" src="https://abscloud.org/1/2b27b195615029bd80cdff8d1c17e40c"></script>
+  <title>DUNIAMU</title><link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="logo">DUNIAMU</div>
-    <div class="coin-badge">🪙 <span id="coin-count">0</span></div>
-  </header>
-  <div class="container">
-    <h2 style="margin-bottom: 16px; font-size: 1.3rem;">Novel Populer</h2>
-    <div class="novel-grid">
-      <div class="novel-card" onclick="window.location.href='reader.html'">
-        <img src="https://images.unsplash.com/photo-1544947950-fa07a98d237f?q=80&w=300&auto=format&fit=crop" class="novel-cover">
-        <div class="novel-info"><div class="novel-title">Petualangan Di Jupiter</div><div style="font-size: 0.7rem; color: var(--muted);">Fantasi</div></div>
-      </div>
-      <div class="novel-card">
-        <img src="https://images.unsplash.com/photo-1512820790803-83ca734da794?q=80&w=300&auto=format&fit=crop" class="novel-cover">
-        <div class="novel-info"><div class="novel-title">Rahasia Bintang</div><div style="font-size: 0.7rem; color: var(--muted);">Romantis</div></div>
-      </div>
-    </div>
-  </div>
+  <header><div class="logo">DUNIAMU</div><div class="coin-badge">🪙 <span id="coin-count">0</span></div></header>
+  <div class="container"><div class="novel-grid" id="novel-list"></div></div>
   <nav class="bottom-nav">
-    <a href="index.html" class="nav-item active"><span class="nav-icon">🏠</span>Beranda</a>
-    <a href="reward.html" class="nav-item"><span class="nav-icon">🎁</span>Reward</a>
-    <a href="profile.html" class="nav-item"><span class="nav-icon">👤</span>Profil</a>
+    <a href="index.html" class="nav-item active">🏠 Beranda</a>
+    <a href="reward.html" class="nav-item">🎁 Reward</a>
+    <a href="login.html" class="nav-item">👤 Akun</a>
   </nav>
   <script>
-    let coins = parseInt(localStorage.getItem("duniamu_coins")) || 100;
-    localStorage.setItem("duniamu_coins", coins);
-    document.getElementById("coin-count").innerText = coins;
+    async function loadData() {
+      const res = await fetch('novels.json');
+      const novels = await res.json();
+      const container = document.getElementById('novel-list');
+      novels.forEach(n => {
+        container.innerHTML += `
+          <div class="novel-card" onclick="window.location.href='reader.html?id=${n.id}'">
+            <img src="${n.cover}" class="novel-cover">
+            <div class="novel-info"><div class="novel-title">${n.title}</div><div style="font-size: 0.7rem; color: #94a3b8;">${n.genre}</div></div>
+          </div>`;
+      });
+      const user = JSON.parse(localStorage.getItem('currentUser'));
+      document.getElementById('coin-count').innerText = user ? user.coins : 0;
+    }
+    loadData();
   </script>
-</body>
-</html>
+</body></html>
