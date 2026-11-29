@@ -23,11 +23,6 @@
   <script>
     const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
     const GITHUB_TOKEN = atob(atob(_ghEncoded));
-    
-    
-    // TOKEN GITHUB TERENKRIPSI GANDA
-    
-
     const REPO = "yadngapain-eng/duniamu-app";
 
     async function updateCoins(amount) {
@@ -35,29 +30,21 @@
       if (!currentUser) return alert("Login dulu!");
       
       try {
-        // 1. Ambil data user terbaru
         const res = await fetch('users.json?t=' + Date.now());
         const users = await res.json();
         
         if (!users[currentUser.username]) return alert("User tidak ditemukan.");
         
-        // 2. Tambah koin
         users[currentUser.username].coins += amount;
         
-        // 3. Kirim update ke GitHub
         const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
         const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
-        
         if (!fileRes.ok) throw new Error("Gagal ambil SHA file.");
-        
         const fileData = await fileRes.json();
         
         const putRes = await fetch(url, {
           method: 'PUT',
-          headers: { 
-            Authorization: `Bearer ${GITHUB_TOKEN}`, 
-            'Content-Type': 'application/json' 
-          },
+          headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
             message: "Update koin", 
             content: btoa(JSON.stringify(users, null, 2)), 
@@ -67,11 +54,11 @@
         
         if (!putRes.ok) throw new Error("Gagal update ke GitHub.");
         
-        // 4. Update localStorage & UI
-        localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
+        // UPDATE LOCALSTORAGE
+        localStorage.setItem('currentUser', JSON.stringify({ username: currentUser.username, coins: users[currentUser.username].coins }));
+        
         document.getElementById('coin-count').innerText = users[currentUser.username].coins;
         alert(`Berhasil! +${amount} Koin.`);
-        
       } catch(e) {
         alert("Gagal update koin: " + e.message);
       }
@@ -96,7 +83,11 @@
         try {
           const res = await fetch('users.json?t=' + Date.now());
           const users = await res.json();
-          if (users[user.username]) document.getElementById('coin-count').innerText = users[user.username].coins;
+          if (users[user.username]) {
+            document.getElementById('coin-count').innerText = users[user.username].coins;
+            // Update localStorage dengan koin terbaru
+            localStorage.setItem('currentUser', JSON.stringify({ username: user.username, coins: users[user.username].coins }));
+          }
         } catch(e) {}
       }
     }
