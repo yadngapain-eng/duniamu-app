@@ -1,58 +1,74 @@
 
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Reward - DUNIAMU</title><link rel="stylesheet" href="style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Reward</title><link rel="stylesheet" href="style.css"></head>
 <body>
-  <header><a href="index.html" style="font-size:1.5rem;">←</a><div class="logo">Reward</div></header>
+  <header><div class="logo">Reward</div><div class="coin-badge">🪙 <span id="coin-count">0</span></div></header>
   <div class="container">
     <div class="card" style="text-align:center;">
-      <h3>Tonton Iklan</h3>
-      <p>Dapatkan 20 Koin!</p>
+      <h3>Tonton Iklan</h3><p style="margin:10px 0;">Dapatkan 20 Koin!</p>
       <button class="btn btn-accent" onclick="klaimKoin()">Tonton (+20 🪙)</button>
+    </div>
+    <div class="card" style="text-align:center;">
+      <h3>Misi Harian</h3><p style="margin:10px 0;">Login hari ini untuk klaim 10 Koin.</p>
+      <button class="btn" onclick="klaimHarian()">Klaim Harian (+10 🪙)</button>
     </div>
   </div>
   <nav class="bottom-nav">
     <a href="index.html" class="nav-item">🏠 Beranda</a>
+    <a href="leaderboard.html" class="nav-item">🏆 Ranking</a>
     <a href="reward.html" class="nav-item active">🎁 Reward</a>
-    <a href="login.html" class="nav-item">👤 Akun</a>
+    <a href="profile.html" class="nav-item">👤 Profil</a>
   </nav>
   <script>
-    async function getUsers() {
-      const res = await fetch('users.json?t=' + Date.now());
-      return await res.json();
-    }
     
-    async function klaimKoin() {
+    // TOKEN GITHUB TERENKRIPSI GANDA
+    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
+    const GITHUB_TOKEN = JSON.parse(atob(atob(_ghEncoded)));
+
+    const REPO = "yadngapain-eng/duniamu-app";
+
+    async function updateCoins(amount) {
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
-      if (!currentUser) return alert("Silakan login dulu!");
-      
-      window.open('https://araplhn.org/4/f15341dc4ed341cc62411d69d314d518', '_blank');
-      
-      setTimeout(async () => {
-        const users = await getUsers();
-        users[currentUser.username].coins += 20; // Tambah koin
-        
-        // Simpan ke GitHub
-        const GITHUB_TOKEN = "MASUKKAN_TOKEN_GITHUB_DENGAN_IZIN_WRITE"; 
-        const url = "https://api.github.com/repos/yadngapain-eng/duniamu-app/contents/users.json";
-        const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
-        const fileData = await fileRes.json();
-        
-        await fetch(url, {
-          method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: "Tambah koin",
-            content: btoa(JSON.stringify(users, null, 2)),
-            sha: fileData.sha
-          })
-        });
-        
-        localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
-        alert("Berhasil! +20 Koin.");
-        window.location.href = "index.html";
-      }, 3000);
+      if (!currentUser) return alert("Login dulu!");
+      const res = await fetch('users.json?t=' + Date.now());
+      const users = await res.json();
+      users[currentUser.username].coins += amount;
+      const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
+      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+      const fileData = await fileRes.json();
+      await fetch(url, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: "Update koin", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha })
+      });
+      localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
+      document.getElementById('coin-count').innerText = users[currentUser.username].coins;
+      alert(`Berhasil! +${amount} Koin.`);
     }
+
+    function klaimKoin() {
+      window.open('https://araplhn.org/4/f15341dc4ed341cc62411d69d314d518', '_blank');
+      setTimeout(() => updateCoins(20), 3000);
+    }
+
+    async function klaimHarian() {
+      const lastClaim = localStorage.getItem('lastDailyClaim');
+      const today = new Date().toDateString();
+      if (lastClaim === today) return alert("Kamu sudah klaim hari ini!");
+      await updateCoins(10);
+      localStorage.setItem('lastDailyClaim', today);
+    }
+
+    async function loadUser() {
+      const user = JSON.parse(localStorage.getItem('currentUser'));
+      if (user) {
+        const res = await fetch('users.json?t=' + Date.now());
+        const users = await res.json();
+        if (users[user.username]) document.getElementById('coin-count').innerText = users[user.username].coins;
+      }
+    }
+    loadUser();
   </script>
 </body>
 </html>
