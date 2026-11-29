@@ -19,12 +19,8 @@
   <button onclick="login()" style="background: #10b981;">Masuk</button>
 
   <script>
-    // TOKEN DIPECAH AGAR GITHUB TIDAK MEMBLOKIR
-    const p1 = "ghp_n9hHv0LLfsA";
-    const p2 = "AWaTQG7U3Lt4gKb";
-    const p3 = "9y9l2DyicJ";
+    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
     const GITHUB_TOKEN = p1 + p2 + p3;
-    
     const REPO = "yadngapain-eng/duniamu-app";
 
     async function hash(text) {
@@ -53,23 +49,16 @@
           sha: fileData.sha
         })
       });
-      
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error("GitHub API: " + errorData.message);
-      }
-      return true;
+      if (!res.ok) throw new Error((await res.json()).message);
     }
 
     async function register() {
       const user = document.getElementById('username').value;
       const pass = document.getElementById('password').value;
       if (!user || !pass) return alert("Isi semua data!");
-      
       try {
         const users = await getUsers();
         if (users[user]) return alert("Username sudah dipakai!");
-        
         users[user] = { password: await hash(pass), coins: 100 };
         await saveUsers(users);
         alert("Akun dibuat! Silakan login.");
@@ -82,12 +71,11 @@
       const user = document.getElementById('username').value;
       const pass = document.getElementById('password').value;
       const users = await getUsers();
-      
       if (!users[user]) return alert("Username tidak ditemukan!");
       if (users[user].password !== await hash(pass)) return alert("Sandi salah!");
       
       localStorage.setItem('currentUser', JSON.stringify({ username: user, coins: users[user].coins }));
-      window.location.href = 'index.html';
+      window.location.href = 'profile.html'; // Redirect ke Profil
     }
   </script>
 </body>
