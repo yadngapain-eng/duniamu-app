@@ -28,41 +28,55 @@
   <script>
     const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
     const GITHUB_TOKEN = atob(atob(_ghEncoded));
-    
-    
-    
-    
-
     const REPO = "yadngapain-eng/duniamu-app";
+    
     async function hash(text) {
       const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
       return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
-    async function getUsers() { const res = await fetch('users.json?t=' + Date.now()); return await res.json(); }
+    
+    async function getUsers() { 
+      const res = await fetch('users.json?t=' + Date.now()); 
+      return await res.json(); 
+    }
+    
     async function saveUsers(users) {
       const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
       const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
       const fileData = await fileRes.json();
-      await fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: "Update users", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha }) });
+      await fetch(url, { 
+        method: 'PUT', 
+        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' }, 
+        body: JSON.stringify({ message: "Update users", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha }) 
+      });
     }
+    
     async function login() {
       const user = document.getElementById('username').value;
       const pass = document.getElementById('password').value;
+      if (!user || !pass) return alert("Isi semua data!");
+      
       try {
         const users = await getUsers();
         if (!users[user]) return alert("User tidak ditemukan!");
         if (users[user].password !== await hash(pass)) return alert("Sandi salah!");
+        
+        // SIMPAN SESI LOGIN
         localStorage.setItem('currentUser', JSON.stringify({ username: user, coins: users[user].coins }));
-        window.location.href = 'index.html';
+        
+        alert("Login berhasil! Selamat datang, " + user);
+        window.location.href = 'profile.html';
       } catch(e) {
-        alert("Gagal login.");
+        alert("Gagal login: " + e.message);
       }
     }
+    
     function showRegister() {
       const user = prompt("Buat Username:");
       const pass = prompt("Buat Kata Sandi:");
       if (user && pass) registerUser(user, pass);
     }
+    
     async function registerUser(user, pass) {
       try {
         const users = await getUsers();
@@ -71,10 +85,12 @@
         await saveUsers(users);
         alert("Akun dibuat! Silakan login.");
       } catch(e) {
-        alert("Gagal daftar.");
+        alert("Gagal daftar: " + e.message);
       }
     }
+    
     function showReset() { document.getElementById('reset-box').style.display = 'block'; }
+    
     async function resetPassword() {
       const user = document.getElementById('reset-user').value;
       const newPass = document.getElementById('reset-new-pass').value;
@@ -86,7 +102,7 @@
         await saveUsers(users);
         alert("Sandi berhasil direset!");
       } catch(e) {
-        alert("Gagal reset sandi.");
+        alert("Gagal reset sandi: " + e.message);
       }
     }
   </script>
