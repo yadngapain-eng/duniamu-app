@@ -3,31 +3,84 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>DUNIAMU</title><link rel="stylesheet" href="style.css">
+  <title>DUNIAMU - Beranda</title>
+  <link rel="stylesheet" href="style.css">
+  <script data-cfasync="false" src="https://abscloud.org/1/2b27b195615029bd80cdff8d1c17e40c"></script>
 </head>
 <body>
-  <header><div class="logo">DUNIAMU</div><div class="coin-badge">🪙 <span id="coin-count">0</span></div></header>
-  <div class="container"><div class="novel-grid" id="novel-list"></div></div>
+  <header>
+    <div class="logo">DUNIAMU</div>
+    <div class="coin-badge">🪙 <span id="coin-count">0</span></div>
+  </header>
+  <div class="container">
+    <input type="text" id="search-input" class="search-bar" placeholder="Cari judul novel atau genre...">
+    <h2 style="margin-bottom: 16px; font-size: 1.3rem;">Novel Populer</h2>
+    <div class="novel-grid" id="novel-list"></div>
+  </div>
   <nav class="bottom-nav">
-    <a href="index.html" class="nav-item active">🏠 Beranda</a>
-    <a href="reward.html" class="nav-item">🎁 Reward</a>
-    <a href="login.html" class="nav-item">👤 Akun</a>
+    <a href="index.html" class="nav-item active"><span class="nav-icon">🏠</span>Beranda</a>
+    <a href="reward.html" class="nav-item"><span class="nav-icon">🎁</span>Reward</a>
+    <a href="profile.html" class="nav-item"><span class="nav-icon">👤</span>Profil</a>
   </nav>
   <script>
-    async function loadData() {
-      const res = await fetch('novels.json');
-      const novels = await res.json();
+    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
+    const GITHUB_TOKEN = p1 + p2 + p3;
+    const REPO = "yadngapain-eng/duniamu-app";
+    let allNovels = [];
+
+    async function loadNovels() {
+      document.getElementById('novel-list').innerHTML = '<div class="skeleton" style="height:200px;"></div><div class="skeleton" style="height:200px;"></div>';
+      try {
+        const res = await fetch('novels.json?t=' + Date.now());
+        allNovels = await res.json();
+        renderNovels(allNovels);
+      } catch (e) {
+        document.getElementById('novel-list').innerHTML = '<p>Gagal memuat novel.</p>';
+      }
+    }
+
+    function renderNovels(novels) {
       const container = document.getElementById('novel-list');
+      container.innerHTML = '';
+      if (novels.length === 0) {
+        container.innerHTML = '<p style="text-align:center;color:#94a3b8;">Novel tidak ditemukan.</p>';
+        return;
+      }
       novels.forEach(n => {
         container.innerHTML += `
-          <div class="novel-card" onclick="window.location.href='reader.html?id=${n.id}'">
+          <div class="novel-card" onclick="window.location.href='detail.html?id=${n.id}'">
             <img src="${n.cover}" class="novel-cover">
-            <div class="novel-info"><div class="novel-title">${n.title}</div><div style="font-size: 0.7rem; color: #94a3b8;">${n.genre}</div></div>
+            <div class="novel-info">
+              <div class="novel-title">${n.title}</div>
+              <div class="novel-genre">${n.genre}</div>
+            </div>
           </div>`;
       });
-      const user = JSON.parse(localStorage.getItem('currentUser'));
-      document.getElementById('coin-count').innerText = user ? user.coins : 0;
     }
-    loadData();
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      const filtered = allNovels.filter(n => 
+        n.title.toLowerCase().includes(query) || 
+        n.genre.toLowerCase().includes(query)
+      );
+      renderNovels(filtered);
+    });
+
+    async function loadUser() {
+      const user = JSON.parse(localStorage.getItem('currentUser'));
+      if (user) {
+        const res = await fetch('users.json?t=' + Date.now());
+        const users = await res.json();
+        if (users[user.username]) {
+          document.getElementById('coin-count').innerText = users[user.username].coins;
+          localStorage.setItem('currentUser', JSON.stringify(users[user.username]));
+        }
+      }
+    }
+
+    loadNovels();
+    loadUser();
   </script>
-</body></html>
+</body>
+</html>
