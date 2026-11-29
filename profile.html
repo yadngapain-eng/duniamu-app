@@ -12,10 +12,8 @@
     <a href="profile.html" class="nav-item active">👤 Profil</a>
   </nav>
   <script>
-    
-    // TOKEN GITHUB TERENKRIPSI GANDA
-    
-
+    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
+    const GITHUB_TOKEN = atob(atob(_ghEncoded));
     const REPO = "yadngapain-eng/duniamu-app";
     
     async function loadProfile() {
@@ -34,9 +32,14 @@
         const data = users[currentUser.username];
         
         if (!data) {
+          // Jika user tidak ada di database, hapus sesi dan minta login ulang
+          localStorage.removeItem('currentUser');
           container.innerHTML = `<h3>User tidak ditemukan di database.</h3><a href="login.html" class="btn">Login Ulang</a>`;
           return;
         }
+        
+        // Update saldo koin di localStorage
+        localStorage.setItem('currentUser', JSON.stringify({ username: currentUser.username, coins: data.coins }));
         
         const avatarLetter = currentUser.username.charAt(0).toUpperCase();
         container.innerHTML = `
@@ -52,7 +55,7 @@
           </div>
         `;
       } catch(e) {
-        container.innerHTML = `<p>Gagal memuat profil. Pastikan kamu sudah login ulang. Error: ${e.message}</p><a href="login.html" class="btn">Login Ulang</a>`;
+        container.innerHTML = `<p>Gagal memuat profil. Error: ${e.message}</p>`;
       }
     }
     
