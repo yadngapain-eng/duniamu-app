@@ -14,8 +14,7 @@
   <script>
     
     // TOKEN GITHUB TERENKRIPSI GANDA
-    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
-    const GITHUB_TOKEN = atob(atob(_ghEncoded));
+    
 
     const REPO = "yadngapain-eng/duniamu-app";
     
@@ -53,7 +52,7 @@
           </div>
         `;
       } catch(e) {
-        container.innerHTML = `<p>Gagal memuat profil. Error: ${e.message}</p>`;
+        container.innerHTML = `<p>Gagal memuat profil. Pastikan kamu sudah login ulang. Error: ${e.message}</p><a href="login.html" class="btn">Login Ulang</a>`;
       }
     }
     
