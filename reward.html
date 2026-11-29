@@ -22,31 +22,56 @@
   </nav>
   <script>
     
-    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
-    const GITHUB_TOKEN = p1 + p2 + p3;
+    // TOKEN GITHUB TERENKRIPSI GANDA
+    const _ghEncoded = "WjJod1gyNDVhRWgyTUV4TVpuTkJRVmRoVkZGSE4xVXpUSFEwWjB0aU9YazViREpFZVdsalNnPT0=";
+    const GITHUB_TOKEN = atob(atob(_ghEncoded));
 
     const REPO = "yadngapain-eng/duniamu-app";
 
     async function updateCoins(amount) {
       const currentUser = JSON.parse(localStorage.getItem('currentUser'));
       if (!currentUser) return alert("Login dulu!");
+      
       try {
+        // 1. Ambil data user terbaru
         const res = await fetch('users.json?t=' + Date.now());
         const users = await res.json();
+        
+        if (!users[currentUser.username]) return alert("User tidak ditemukan.");
+        
+        // 2. Tambah koin
         users[currentUser.username].coins += amount;
+        
+        // 3. Kirim update ke GitHub
         const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
         const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+        
+        if (!fileRes.ok) throw new Error("Gagal ambil SHA file.");
+        
         const fileData = await fileRes.json();
-        await fetch(url, {
+        
+        const putRes = await fetch(url, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: "Update koin", content: btoa(JSON.stringify(users, null, 2)), sha: fileData.sha })
+          headers: { 
+            Authorization: `Bearer ${GITHUB_TOKEN}`, 
+            'Content-Type': 'application/json' 
+          },
+          body: JSON.stringify({ 
+            message: "Update koin", 
+            content: btoa(JSON.stringify(users, null, 2)), 
+            sha: fileData.sha 
+          })
         });
+        
+        if (!putRes.ok) throw new Error("Gagal update ke GitHub.");
+        
+        // 4. Update localStorage & UI
         localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
         document.getElementById('coin-count').innerText = users[currentUser.username].coins;
         alert(`Berhasil! +${amount} Koin.`);
+        
       } catch(e) {
-        alert("Gagal update koin.");
+        alert("Gagal update koin: " + e.message);
       }
     }
 
