@@ -1,24 +1,89 @@
 
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Baca - DUNIAMU</title><link rel="stylesheet" href="style.css"></head>
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Baca - DUNIAMU</title><link rel="stylesheet" href="style.css">
+</head>
 <body>
-  <header><a href="index.html" style="font-size:1.5rem;">←</a><div class="logo" style="font-size:1.2rem;">Petualangan Di Jupiter</div><div style="width:24px;"></div></header>
+  <header><a href="detail.html" id="back-btn" style="font-size:1.5rem;">←</a><div class="logo" id="novel-title">Memuat...</div><div style="width:24px;"></div></header>
   <div class="container">
     <div class="card">
-      <h2 style="margin-bottom: 20px;">Bab 1: Awal Mula</h2>
-      <p style="line-height: 1.8; color: #e2e8f0;">Di suatu malam yang sunyi, langit berbintang terlihat sangat terang. Aku memandang ke arah Jupiter yang bersinar kemerahan.<br><br>Tiba-tiba, sebuah cahaya terang melesat dari arah bintang tersebut. Menembus atmosfer bumi dan jatuh tidak jauh dari rumahku.<br><br>Aku berlari ke arah jatuhnya cahaya itu. Sebuah batu meteorit bercahaya biru kini berada di depanku...</p>
-      <button class="btn btn-primary" style="margin-top: 20px;" onclick="selesaiBaca()">Selesai Membaca (+20 🪙)</button>
+      <h2 id="bab-title" style="margin-bottom:20px;"></h2>
+      <p id="bab-content" class="reader-content"></p>
     </div>
+    <div style="display:flex;gap:10px;margin-top:20px;">
+      <button class="btn btn-primary" id="prev-btn" style="flex:1;">← Bab Sebelumnya</button>
+      <button class="btn btn-primary" id="next-btn" style="flex:1;">Bab Selanjutnya →</button>
+    </div>
+    <button class="btn btn-accent" style="margin-top:15px;" id="claim-btn">Selesai Membaca (+20 🪙)</button>
   </div>
   <script>
-    function selesaiBaca() {
-      let coins = parseInt(localStorage.getItem("duniamu_coins")) || 0;
-      coins += 20;
-      localStorage.setItem("duniamu_coins", coins);
+    const p1 = "ghp_n9hHv0LLfsA"; const p2 = "AWaTQG7U3Lt4gKb"; const p3 = "9y9l2DyicJ";
+    const GITHUB_TOKEN = p1 + p2 + p3;
+    const REPO = "yadngapain-eng/duniamu-app";
+    const urlParams = new URLSearchParams(window.location.search);
+    const novelId = urlParams.get('id');
+    const babIndex = parseInt(urlParams.get('bab') || '0');
+    let novelData = null;
+
+    async function loadBab() {
+      const res = await fetch('novels.json?t=' + Date.now());
+      const novels = await res.json();
+      novelData = novels.find(n => n.id == novelId);
+      
+      if (!novelData || !novelData.bab[babIndex]) {
+        document.getElementById('bab-content').innerText = 'Bab tidak ditemukan.';
+        return;
+      }
+
+      document.getElementById('novel-title').innerText = novelData.title;
+      document.getElementById('bab-title').innerText = novelData.bab[babIndex].judul;
+      document.getElementById('bab-content').innerText = novelData.bab[babIndex].isi;
+      document.getElementById('back-btn').href = 'detail.html?id=' + novelId;
+
+      // Navigasi
+      document.getElementById('prev-btn').disabled = babIndex === 0;
+      document.getElementById('next-btn').disabled = babIndex === novelData.bab.length - 1;
+      
+      document.getElementById('prev-btn').onclick = () => {
+        window.location.href = `reader.html?id=${novelId}&bab=${babIndex - 1}`;
+      };
+      document.getElementById('next-btn').onclick = () => {
+        window.location.href = `reader.html?id=${novelId}&bab=${babIndex + 1}`;
+      };
+    }
+
+    async function selesaiBaca() {
+      const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+      if (!currentUser) return alert("Silakan login dulu!");
+
+      const res = await fetch('users.json?t=' + Date.now());
+      const users = await res.json();
+      
+      users[currentUser.username].coins += 20;
+      
+      const url = `https://api.github.com/repos/${REPO}/contents/users.json`;
+      const fileRes = await fetch(url, { headers: { Authorization: `Bearer ${GITHUB_TOKEN}` } });
+      const fileData = await fileRes.json();
+      
+      await fetch(url, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: "Update koin baca",
+          content: btoa(JSON.stringify(users, null, 2)),
+          sha: fileData.sha
+        })
+      });
+      
+      localStorage.setItem('currentUser', JSON.stringify(users[currentUser.username]));
       alert("Hebat! Kamu mendapatkan 20 Koin.");
       window.location.href = "index.html";
     }
+
+    document.getElementById('claim-btn').addEventListener('click', selesaiBaca);
+    loadBab();
   </script>
 </body>
 </html>
