@@ -1,0 +1,35 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Leaderboard</title><link rel="stylesheet" href="style.css"></head>
+<body>
+  <header><div class="logo">🏆 Top Users</div><div class="coin-badge">🪙 <span id="coin-count">0</span></div></header>
+  <div class="container">
+    <div class="card" id="leaderboard-list"></div>
+  </div>
+  <nav class="bottom-nav">
+    <a href="index.html" class="nav-item">🏠 Beranda</a>
+    <a href="leaderboard.html" class="nav-item active">🏆 Ranking</a>
+    <a href="reward.html" class="nav-item">🎁 Reward</a>
+    <a href="profile.html" class="nav-item">👤 Profil</a>
+  </nav>
+  <script>
+    async function loadLeaderboard() {
+      const res = await fetch('users.json?t=' + Date.now());
+      const users = await res.json();
+      
+      const sorted = Object.entries(users).sort((a, b) => b[1].coins - a[1].coins).slice(0, 5);
+      let html = '';
+      sorted.forEach(([username, data], index) => {
+        let medal = index === 0 ? '🥇' : (index === 1 ? '🥈' : (index === 2 ? '🥉' : (index + 1) + '.'));
+        html += `<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.1);">
+          <div><strong>${medal} ${username}</strong></div>
+          <div>🪙 ${data.coins}</div>
+        </div>`;
+      });
+      document.getElementById('leaderboard-list').innerHTML = html;
+    }
+    loadLeaderboard();
+  </script>
+</body>
+</html>
