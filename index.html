@@ -38,7 +38,6 @@
     const REPO = "yadngapain-eng/duniamu-app";
     let allNovels = [];
 
-    // Dark Mode
     const themeToggle = document.getElementById('theme-toggle');
     if (localStorage.getItem('theme') === 'light') { document.body.classList.add('light-mode'); themeToggle.innerText = '☀️'; }
     themeToggle.addEventListener('click', () => {
@@ -47,7 +46,6 @@
       themeToggle.innerText = document.body.classList.contains('light-mode') ? '☀️' : '🌙';
     });
 
-    // Lanjutkan Baca
     const lastRead = JSON.parse(localStorage.getItem('lastRead'));
     if (lastRead) {
       document.getElementById('continue-reading').style.display = 'block';
