@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'screens/home_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'screens/profile_screen.dart';
 import 'ad_service.dart';
-import 'floating_log.dart';
-import 'debug_logger.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AdService.init();
-  DebugLogger().info('App started - v2.0.0');
   runApp(const DuniamuApp());
 }
 
@@ -32,7 +30,73 @@ class DuniamuApp extends StatelessWidget {
           primary: const Color(0xFFFF5E3A),
         ),
       ),
-      home: const MainScreen(),
+      home: const PermissionGate(),
+    );
+  }
+}
+
+/// Widget yang handle permission request sebelum masuk app
+class PermissionGate extends StatefulWidget {
+  const PermissionGate({super.key});
+  @override
+  State<PermissionGate> createState() => _PermissionGateState();
+}
+
+class _PermissionGateState extends State<PermissionGate> {
+  bool _checking = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _requestPermissions();
+  }
+
+  Future<void> _requestPermissions() async {
+    // Cek & minta permission yang dibutuhkan
+    try {
+      // 1. Notification (Android 13+)
+      if (await Permission.notification.isDenied) {
+        await Permission.notification.request();
+      }
+
+      // 2. Storage (Android 12-) atau Photos (Android 13+)
+      if (await Permission.storage.isDenied) {
+        await Permission.storage.request();
+      } else if (await Permission.photos.isDenied) {
+        await Permission.photos.request();
+      }
+
+      // 3. Camera (opsional)
+      // if (await Permission.camera.isDenied) await Permission.camera.request();
+    } catch (e) {
+      debugPrint('Permission request error: $e');
+    }
+
+    // Lanjut ke app setelah permission diproses
+    if (mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const MainScreen()),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.book, size: 80, color: Color(0xFFFF5E3A)),
+            const SizedBox(height: 16),
+            const Text('Duniamu', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFFFF5E3A))),
+            const SizedBox(height: 24),
+            const CircularProgressIndicator(color: Color(0xFFFF5E3A)),
+            const SizedBox(height: 16),
+            const Text('Memuat...', style: TextStyle(color: Colors.grey)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -55,14 +119,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          // Halaman utama
-          _screens[_index],
-          // Floating Log (melayang di atas semua)
-          const FloatingLog(),
-        ],
-      ),
+      body: _screens[_index],
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
