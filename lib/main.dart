@@ -4,35 +4,23 @@ import 'screens/home_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'screens/profile_screen.dart';
-import 'floating_log.dart';
 import 'debug_logger.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await _requestAllPermissions();
+  await _requestPermissions();
   runApp(const DuniamuApp());
 }
 
-Future<void> _requestAllPermissions() async {
-  final logger = DebugLogger();
-  logger.info('Requesting permissions...');
-  
+Future<void> _requestPermissions() async {
   try {
-    // Request multiple permissions sekaligus
-    Map<Permission, PermissionStatus> statuses = await [
+    await [
       Permission.notification,
       Permission.storage,
       Permission.photos,
-      Permission.camera,
     ].request();
-    
-    statuses.forEach((permission, status) {
-      logger.info('$permission: $status');
-    });
-    
-    logger.success('Permissions requested');
   } catch (e) {
-    logger.error('Error requesting permissions: $e');
+    // ignore
   }
 }
 
@@ -71,18 +59,14 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    DebugLogger().info('App started - v1.4.0+8');
+    DebugLogger().info('App started');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        children: [
-          _screens[_index],
-          const FloatingLog(),
-        ],
-      ),
+      // FLOATING LOG DIHAPUS
+      body: _screens[_index],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         onTap: (i) => setState(() => _index = i),
