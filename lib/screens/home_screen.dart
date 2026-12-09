@@ -35,13 +35,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> checkIn() async {
     final res = await ApiService.post('/checkin', {});
-    if (mounted) {
-      if (res['ok'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🎉 Berhasil Check-in! +${res['added']} Koin')));
-        loadData();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['error'] ?? 'Gagal Check-in')));
-      }
+    if (!mounted) return;
+    if (res['ok'] == true) {
+      final added = res['added']?.toString() ?? '0';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Check-in berhasil! +$added Koin')));
+      loadData();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['error']?.toString() ?? 'Gagal Check-in')));
     }
   }
 
@@ -56,7 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -64,27 +63,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (user != null)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: Colors.amber.withOpacity(0.2), borderRadius: BorderRadius.circular(20)),
+                        decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
                         child: Row(
                           children: [
                             const Icon(Icons.monetization_on, color: Colors.amber, size: 18),
                             const SizedBox(width: 4),
-                            Text('\${user!['coin']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                            Text(
+                              user!['coin']?.toString() ?? '0',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
                           ],
                         ),
                       )
                   ],
                 ),
                 const SizedBox(height: 20),
-
-                // Banner Promo
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(colors: [Color(0xFFFF5E3A), Color(0xFFFF8A65)]),
                     borderRadius: BorderRadius.circular(24),
-                    boxShadow: [BoxShadow(color: const Color(0xFFFF5E3A).withOpacity(0.4), blurRadius: 15, offset: const Offset(0, 8))],
+                    boxShadow: [BoxShadow(color: const Color(0xFFFF5E3A).withValues(alpha: 0.4), blurRadius: 15, offset: const Offset(0, 8))],
                   ),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,8 +96,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-
-                // Check-in Button
                 if (user != null)
                   GestureDetector(
                     onTap: checkIn,
@@ -119,11 +117,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 const SizedBox(height: 24),
-
-                // Populer Section
                 const Text('Populer Hari Ini', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
-
                 if (isLoading)
                   GridView.builder(
                     shrinkWrap: true,
@@ -153,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(16),
                                 child: CachedNetworkImage(
-                                  imageUrl: n['cover'] ?? '',
+                                  imageUrl: n['cover']?.toString() ?? '',
                                   width: double.infinity,
                                   fit: BoxFit.cover,
                                   placeholder: (_, __) => Container(color: Colors.grey[200]),
@@ -162,8 +157,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Text(n['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            Text(n['author'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                            Text(n['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(n['author']?.toString() ?? '', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                           ],
                         ),
                       );
