@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../api_service.dart';
 import 'login_screen.dart';
+import 'history_screen.dart';
+import 'bookmark_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -35,7 +37,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final nameStr = user!['name']?.toString() ?? 'User';
     final emailStr = user!['email']?.toString() ?? '';
     final coinStr = user!['coin']?.toString() ?? '0';
-    final avatarLetter = nameStr.isNotEmpty ? nameStr[0].toUpperCase() : 'U';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Saya'), backgroundColor: Colors.white, elevation: 0),
@@ -48,7 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 CircleAvatar(
                   radius: 50,
                   backgroundColor: const Color(0xFFFF5E3A),
-                  child: Text(avatarLetter, style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: Text(nameStr[0].toUpperCase(), style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(height: 16),
                 Text(nameStr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
@@ -63,9 +64,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 32),
-          _buildMenuItem(Icons.history, 'Riwayat Bacaan', () {}),
-          _buildMenuItem(Icons.bookmark, 'Novel Tersimpan', () {}),
-          _buildMenuItem(Icons.help_outline, 'Bantuan & FAQ', () {}),
+          _buildMenuItem(Icons.history, 'Riwayat Bacaan', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()));
+          }),
+          _buildMenuItem(Icons.bookmark, 'Novel Tersimpan', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const BookmarkScreen()));
+          }),
+          _buildMenuItem(Icons.help_outline, 'Bantuan & FAQ', () {
+            showDialog(context: context, builder: (_) => AlertDialog(
+              title: const Text('Bantuan'),
+              content: const Text('Hubungi admin di support@duniamu.my.id'),
+              actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup'))],
+            ));
+          }),
           _buildMenuItem(Icons.logout, 'Keluar Akun', () async {
             await ApiService.logout();
             loadProfile();
