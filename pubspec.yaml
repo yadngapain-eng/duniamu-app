@@ -1,7 +1,7 @@
 name: duniamu_app
 description: Aplikasi Baca Novel Dapat Coin
 publish_to: 'none'
-version: 2.0.0+1
+version: 2.1.0+1
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -16,6 +16,7 @@ dependencies:
   google_fonts: ^6.1.0
   shimmer: ^3.0.0
   smooth_page_indicator: ^1.1.0
+  unity_ads_plugin: ^0.3.30
 
 flutter:
   uses-material-design: true
