@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api_service.dart';
 import '../ad_service.dart';
+import 'withdraw_history_screen.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -38,9 +39,7 @@ class _WalletScreenState extends State<WalletScreen> {
         if (!mounted) return;
         if (data['ok'] == true) {
           final added = data['added']?.toString() ?? '0';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Hadiah diterima: $added Koin (Test)')),
-          );
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hadiah: $added Koin')));
           loadProfile();
         }
       },
@@ -51,37 +50,18 @@ class _WalletScreenState extends State<WalletScreen> {
     final amount = int.tryParse(_amountCtrl.text) ?? 0;
     final account = _accountCtrl.text.trim();
 
-    if (amount < 10000) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Minimal 10.000 Koin')),
-      );
-      return;
-    }
-    if (account.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan nomor akun')),
-      );
-      return;
-    }
+    if (amount < 10000) return ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Minimal 10.000 Koin')));
+    if (account.isEmpty) return ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masukkan nomor akun')));
 
-    final data = await ApiService.post('/withdraw', {
-      'amount': amount,
-      'method': _method,
-      'account': account,
-    });
-
+    final data = await ApiService.post('/withdraw', {'amount': amount, 'method': _method, 'account': account});
     if (!mounted) return;
     if (data['ok'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Penarikan berhasil diproses!')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Penarikan diproses!')));
       _amountCtrl.clear();
       _accountCtrl.clear();
       loadProfile();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(data['error']?.toString() ?? 'Gagal withdraw')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['error']?.toString() ?? 'Gagal')));
     }
   }
 
@@ -89,7 +69,16 @@ class _WalletScreenState extends State<WalletScreen> {
   Widget build(BuildContext context) {
     if (isLoading) return const Center(child: CircularProgressIndicator());
     return Scaffold(
-      appBar: AppBar(title: const Text('Dompet & Withdraw'), backgroundColor: Colors.white, elevation: 0),
+      appBar: AppBar(
+        title: const Text('Dompet & Withdraw'),
+        backgroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.history, color: Color(0xFFFF5E3A)),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WithdrawHistoryScreen())),
+          )
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
