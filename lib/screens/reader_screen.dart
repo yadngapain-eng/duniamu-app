@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api_service.dart';
+import '../ad_service.dart';
 import '../offline_cache_service.dart';
 
 class ReaderScreen extends StatefulWidget {
@@ -13,10 +15,15 @@ class ReaderScreen extends StatefulWidget {
 
 class _ReaderScreenState extends State<ReaderScreen> {
   Map<String, dynamic>? chapter;
+  List<dynamic> chapters = []; // Daftar semua chapter di novel ini
+  int currentIndex = 0;
+  
   bool isLoading = true;
+  bool isLoadingChapters = true;
   bool isOffline = false;
-  bool isDownloading = false;
   bool isCached = false;
+  bool isDarkMode = false;
+  
   double _fontSize = 18.0;
   Color _bgColor = const Color(0xFFFFFFFF);
   Color _textColor = Colors.black;
@@ -24,84 +31,136 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void initState() {
     super.initState();
-    loadChapter();
-    saveToHistory();
-    checkCached();
+    _initSettings();
+    _loadChapterList();
   }
 
-  Future<void> loadChapter() async {
-    // 1. Coba load dari cache dulu (instant)
-    final cached = await OfflineCacheService.getChapter(widget.chapterId);
-    if (cached != null) {
-      if (mounted) {
-        setState(() {
-          chapter = cached;
-          isLoading = false;
-          isOffline = true;
-        });
+  Future<void> _initSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isDark = prefs.getBool('dark_mode') ?? false;
+    if (mounted) {
+      setState(() {
+        isDarkMode = isDark;
+        _bgColor = isDark ? const Color(0xFF121212) : Colors.white;
+        _textColor = isDark ? Colors.white : Colors.black;
+      });
+    }
+  }
+
+  Future<void> _loadChapterList() async {
+    // 1. Ambil daftar chapter dari API
+    try {
+      final data = await ApiService.get('/novels/${widget.novelId}');
+      if (data['ok'] == true && data['chapters'] != null) {
+        chapters = data['chapters'];
+        // Cari index berdasarkan chapterId yang dikirim
+        currentIndex = chapters.indexWhere((c) => c['id'] == widget.chapterId);
+        if (currentIndex == -1) currentIndex = 0; // Fallback
       }
+    } catch (e) {
+      print('Gagal load list chapter: $e');
     }
 
-    // 2. Coba load dari API (kalau online, update cache)
+    if (mounted) setState(() => isLoadingChapters = false);
+    _loadChapterContent(widget.chapterId);
+  }
+
+  Future<void> _loadChapterContent(String chapterId) async {
+    setState(() => isLoading = true);
+
+    // 1. Load dari cache dulu
+    final cached = await OfflineCacheService.getChapter(chapterId);
+    if (cached != null && mounted) {
+      setState(() {
+        chapter = cached;
+        isOffline = true;
+        isLoading = false;
+      });
+    }
+
+    // 2. Load dari API
     try {
-      final data = await ApiService.get('/chapters/${widget.chapterId}');
+      final data = await ApiService.get('/chapters/$chapterId');
       if (!mounted) return;
       if (data['ok'] == true && data['chapter'] != null) {
         setState(() {
           chapter = data['chapter'];
-          isLoading = false;
           isOffline = false;
+          isLoading = false;
         });
-        // Auto-save ke cache setelah load dari API
-        final c = data['chapter'];
+        // Simpan cache
         await OfflineCacheService.saveChapter(
-          chapterId: widget.chapterId,
+          chapterId: chapterId,
           novelId: widget.novelId,
-          title: c['title'] ?? '',
-          content: c['content'] ?? '',
+          title: data['chapter']['title'] ?? '',
+          content: data['chapter']['content'] ?? '',
         );
-        checkCached();
-      } else if (cached == null) {
-        setState(() {
-          isLoading = false;
-          isOffline = false;
-        });
+        _checkCached(chapterId);
+      } else if (cached == null && mounted) {
+        setState(() { isLoading = false; });
       }
     } catch (e) {
-      // Gagal koneksi - tetap pakai cache kalau ada
       if (mounted && cached == null) {
-        setState(() {
-          isLoading = false;
-          isOffline = true;
-        });
+        setState(() { isLoading = false; isOffline = true; });
       }
     }
+    _saveToHistory(chapterId);
   }
 
-  Future<void> checkCached() async {
-    final cached = await OfflineCacheService.isChapterCached(widget.chapterId);
+  Future<void> _checkCached(String chapterId) async {
+    final cached = await OfflineCacheService.isChapterCached(chapterId);
     if (mounted) setState(() => isCached = cached);
   }
 
-  Future<void> downloadChapter() async {
+  Future<void> _saveToHistory(String chapterId) async {
+    await ApiService.post('/history', {'novel_id': widget.novelId, 'chapter_id': chapterId});
+  }
+
+  Future<void> _downloadChapter() async {
     if (chapter == null) return;
-    setState(() => isDownloading = true);
     await OfflineCacheService.saveChapter(
-      chapterId: widget.chapterId,
+      chapterId: chapter['id'],
       novelId: widget.novelId,
-      title: chapter!['title'] ?? '',
-      content: chapter!['content'] ?? '',
+      title: chapter['title'] ?? '',
+      content: chapter['content'] ?? '',
     );
-    await checkCached();
+    await _checkCached(chapter['id']);
     if (!mounted) return;
-    setState(() => isDownloading = false);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Chapter tersimpan di mode offline')),
+      const SnackBar(content: Text('Chapter tersimpan untuk offline')),
     );
   }
 
-  Future<void> saveToHistory() async {
-    await ApiService.post('/history', {'novel_id': widget.novelId, 'chapter_id': widget.chapterId});
+  void _toggleDarkMode() async {
+    final newVal = !isDarkMode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('dark_mode', newVal);
+    if (mounted) {
+      setState(() {
+        isDarkMode = newVal;
+        _bgColor = isDarkMode ? const Color(0xFF121212) : Colors.white;
+        _textColor = isDarkMode ? Colors.white : Colors.black;
+      });
+    }
+  }
+
+  // === PINDAH CHAPTER + IKLAN ===
+  void _changeChapter(int newIndex) {
+    if (newIndex < 0 || newIndex >= chapters.length) return;
+
+    // Tampilkan Iklan Interstitial dulu
+    AdService.showInterstitialAd(
+      onFinished: () {
+        // Setelah iklan selesai/gagal/skip, load chapter baru
+        if (!mounted) return;
+        setState(() {
+          currentIndex = newIndex;
+          chapter = null; // Reset tampilan
+        });
+        _loadChapterContent(chapters[newIndex]['id']);
+        // Scroll ke atas
+      },
+    );
   }
 
   void _showSettings() {
@@ -135,15 +194,19 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   Widget _colorBtn(Color bg, Color text) {
     return GestureDetector(
-      onTap: () => setState(() { _bgColor = bg; _textColor = text; }),
+      onTap: () => setState(() { _bgColor = bg; _textColor = text; isDarkMode = bg == const Color(0xFF1E1E1E); }),
       child: Container(margin: const EdgeInsets.only(right: 12), width: 40, height: 40, decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: Colors.grey))),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (isLoadingChapters) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (chapter == null) return const Scaffold(body: Center(child: Text('Gagal memuat chapter')));
+    if (chapter == null) return Scaffold(appBar: AppBar(), body: const Center(child: Text('Gagal memuat chapter')));
+
+    bool hasPrev = currentIndex > 0;
+    bool hasNext = currentIndex < chapters.length - 1;
 
     return Scaffold(
       backgroundColor: _bgColor,
@@ -151,9 +214,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.novelTitle, style: TextStyle(color: _textColor, fontSize: 16)),
-            if (isOffline)
-              const Text('📴 Mode Offline', style: TextStyle(color: Colors.orange, fontSize: 11)),
+            Text(widget.novelTitle, style: TextStyle(color: _textColor, fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (isOffline) const Text('📴 Mode Offline', style: TextStyle(color: Colors.orange, fontSize: 11)),
           ],
         ),
         backgroundColor: _bgColor,
@@ -161,9 +223,14 @@ class _ReaderScreenState extends State<ReaderScreen> {
         iconTheme: IconThemeData(color: _textColor),
         actions: [
           IconButton(
+            icon: Icon(isDarkMode ? Icons.light_mode : Icons.dark_mode, color: _textColor),
+            tooltip: 'Mode Malam',
+            onPressed: _toggleDarkMode,
+          ),
+          IconButton(
             icon: Icon(isCached ? Icons.download_done : Icons.download, color: _textColor),
-            tooltip: isCached ? 'Tersimpan offline' : 'Download',
-            onPressed: isDownloading ? null : downloadChapter,
+            tooltip: 'Download Offline',
+            onPressed: _downloadChapter,
           ),
           IconButton(icon: Icon(Icons.settings, color: _textColor), onPressed: _showSettings),
         ],
@@ -176,6 +243,42 @@ class _ReaderScreenState extends State<ReaderScreen> {
             Text(chapter!['title'] ?? '', style: TextStyle(fontSize: _fontSize + 4, fontWeight: FontWeight.bold, color: _textColor)),
             const SizedBox(height: 16),
             Text(chapter!['content'] ?? '', style: TextStyle(fontSize: _fontSize, height: 1.8, color: _textColor)),
+            const SizedBox(height: 32),
+          ],
+        ),
+      ),
+      // Tambahkan tombol navigasi di bawah
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: _bgColor,
+          border: Border(top: BorderSide(color: Colors.grey.withOpacity(0.3))),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: hasPrev ? () => _changeChapter(currentIndex - 1) : null,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _textColor,
+                  side: BorderSide(color: hasPrev ? _textColor : Colors.grey),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: const Text('Bab Sebelumnya'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: hasNext ? () => _changeChapter(currentIndex + 1) : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF5E3A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                child: const Text('Bab Selanjutnya'),
+              ),
+            ),
           ],
         ),
       ),
