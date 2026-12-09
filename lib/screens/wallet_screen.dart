@@ -22,40 +22,61 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Future<void> loadProfile() async {
     final data = await ApiService.get('/user/me');
-    if (mounted) {
-      setState(() {
-        coin = data['ok'] == true ? (data['user']['coin'] ?? 0) : 0;
-        isLoading = false;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      final c = data['ok'] == true ? data['user']['coin'] : 0;
+      coin = (c is int) ? c : (c is num) ? c.toInt() : 0;
+      isLoading = false;
+    });
   }
 
   Future<void> tontonIklan() async {
     final data = await ApiService.post('/reward/iklan', {});
-    if (mounted) {
-      if (data['ok'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🎉 Dapat \${data['added']} Koin!')));
-        loadProfile();
-      }
+    if (!mounted) return;
+    if (data['ok'] == true) {
+      final added = data['added']?.toString() ?? '0';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Dapat $added Koin!')),
+      );
+      loadProfile();
     }
   }
 
   Future<void> withdraw() async {
     final amount = int.tryParse(_amountCtrl.text) ?? 0;
-    final account = _accountCtrl.text;
-    if (amount < 10000) return ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Minimal 10.000 Koin')));
-    if (account.isEmpty) return ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masukkan nomor akun')));
+    final account = _accountCtrl.text.trim();
 
-    final data = await ApiService.post('/withdraw', {'amount': amount, 'method': _method, 'account': account});
-    if (mounted) {
-      if (data['ok'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Penarikan berhasil diproses!')));
-        _amountCtrl.clear();
-        _accountCtrl.clear();
-        loadProfile();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['error'] ?? 'Gagal withdraw')));
-      }
+    if (amount < 10000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Minimal 10.000 Koin')),
+      );
+      return;
+    }
+    if (account.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Masukkan nomor akun')),
+      );
+      return;
+    }
+
+    final data = await ApiService.post('/withdraw', {
+      'amount': amount,
+      'method': _method,
+      'account': account,
+    });
+
+    if (!mounted) return;
+    if (data['ok'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Penarikan berhasil diproses!')),
+      );
+      _amountCtrl.clear();
+      _accountCtrl.clear();
+      loadProfile();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(data['error']?.toString() ?? 'Gagal withdraw')),
+      );
     }
   }
 
@@ -68,26 +89,23 @@ class _WalletScreenState extends State<WalletScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Coin Card
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: [Colors.grey[900]!, Colors.grey[800]!]),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 8))],
               ),
               child: Column(
                 children: [
                   const Text('Total Saldo Koin', style: TextStyle(color: Colors.white70, fontSize: 14)),
-                  Text('\$coin', style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
-                  Text('Setara dengan Rp \$coin', style: const TextStyle(color: Colors.amber, fontSize: 16)),
+                  Text('$coin', style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
+                  Text('Setara dengan Rp $coin', style: const TextStyle(color: Colors.amber, fontSize: 16)),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-
-            // Tonton Iklan Button
             ElevatedButton.icon(
               onPressed: tontonIklan,
               icon: const Icon(Icons.play_circle),
@@ -100,12 +118,10 @@ class _WalletScreenState extends State<WalletScreen> {
               ),
             ),
             const SizedBox(height: 32),
-
-            // Withdraw Form
             const Align(alignment: Alignment.centerLeft, child: Text('Tarik Dana', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: _method,
+              initialValue: _method,
               decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
               items: ['DANA', 'OVO', 'Pulsa'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (v) => setState(() => _method = v!),
