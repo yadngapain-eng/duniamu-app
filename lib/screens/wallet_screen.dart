@@ -19,42 +19,75 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Future<void> loadProfile() async {
     final data = await ApiService.get('/me');
-    if (data['ok']) setState(() { coin = data['user']['coin'] ?? 0; isLoading = false; });
-    else setState(() => isLoading = false);
+    if (data['ok']) {
+      setState(() {
+        coin = (data['user']['coin'] ?? 0).toInt();
+        isLoading = false;
+      });
+    } else {
+      setState(() => isLoading = false);
+    }
   }
 
   Future<void> tontonIklan() async {
     final data = await ApiService.post('/reward/iklan', {});
-    if (data['ok']) { setState(() => coin += data['added']); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🎉 Dapat ${data['added']} koin!'))); }
+    if (data['ok']) {
+      final added = (data['added'] ?? 0).toInt();
+      setState(() => coin += added);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('🎉 Dapat $added koin!')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dompet Koin'), backgroundColor: Colors.white, elevation: 0),
-      body: isLoading ? const Center(child: CircularProgressIndicator()) : ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF111111), Color(0xFF333333)]), borderRadius: BorderRadius.circular(16)),
-            child: Column(
+      appBar: AppBar(
+        title: const Text('Dompet Koin'),
+        backgroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                const Text('Total Saldo Koin', style: TextStyle(color: Colors.white70)),
-                Text('$coin', style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
-                Text('Setara dengan Rp ${coin.toString()}', style: const TextStyle(color: Colors.amber)),
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF111111), Color(0xFF333333)],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text('Total Saldo Koin',
+                          style: TextStyle(color: Colors.white70)),
+                      Text('$coin',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 48,
+                              fontWeight: FontWeight.bold)),
+                      Text('Setara dengan Rp $coin',
+                          style: const TextStyle(color: Colors.amber)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: tontonIklan,
+                  icon: const Icon(Icons.play_circle),
+                  label: const Text('Tonton Iklan (+1 - 100 Koin)'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.amber,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.all(16),
+                  ),
+                ),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: tontonIklan,
-            icon: const Icon(Icons.play_circle),
-            label: const Text('Tonton Iklan (+1 - 100 Koin)'),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, padding: const EdgeInsets.all(16)),
-          ),
-        ],
-      ),
     );
   }
 }
