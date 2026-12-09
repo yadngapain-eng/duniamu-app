@@ -63,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (user != null)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(color: Colors.amber.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20)),
+                        decoration: BoxDecoration(color: Colors.amber.withOpacity(0.2), borderRadius: BorderRadius.circular(20)),
                         child: Row(
                           children: [
                             const Icon(Icons.monetization_on, color: Colors.amber, size: 18),
@@ -84,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(colors: [Color(0xFFFF5E3A), Color(0xFFFF8A65)]),
                     borderRadius: BorderRadius.circular(24),
-                    boxShadow: [BoxShadow(color: const Color(0xFFFF5E3A).withValues(alpha: 0.4), blurRadius: 15, offset: const Offset(0, 8))],
+                    boxShadow: [BoxShadow(color: const Color(0xFFFF5E3A).withOpacity(0.4), blurRadius: 15, offset: const Offset(0, 8))],
                   ),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
