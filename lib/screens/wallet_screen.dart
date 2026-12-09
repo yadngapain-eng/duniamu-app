@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api_service.dart';
+import '../ad_service.dart';
 
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
@@ -30,16 +31,21 @@ class _WalletScreenState extends State<WalletScreen> {
     });
   }
 
-  Future<void> tontonIklan() async {
-    final data = await ApiService.post('/reward/iklan', {});
-    if (!mounted) return;
-    if (data['ok'] == true) {
-      final added = data['added']?.toString() ?? '0';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Dapat $added Koin!')),
-      );
-      loadProfile();
-    }
+  void tontonIklan() {
+    AdService.showRewardedAd(
+      onRewarded: () async {
+        final data = await ApiService.post('/reward/iklan', {});
+        if (!mounted) return;
+        if (data['ok'] == true) {
+          final added = data['added']?.toString() ?? '0';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Hadiah diterima: $added Koin (Test)')),
+          );
+          loadProfile();
+        }
+      },
+    );
+  }}
   }
 
   Future<void> withdraw() async {
