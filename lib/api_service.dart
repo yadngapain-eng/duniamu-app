@@ -5,20 +5,16 @@ import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // Multi-endpoint fallback
+  // HANYA endpoint valid (tanpa IP)
   static const List<String> _endpoints = [
     'https://duniamu.my.id/api',
     'https://duniamu-api.yadngapain.workers.dev/api',
-    'https://104.21.23.179/api',
   ];
-
-  static const String _domainHeader = 'duniamu.my.id';
 
   static http.Client _createClient() {
     final httpClient = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15)
-      ..idleTimeout = const Duration(seconds: 3)
-      ..badCertificateCallback = (cert, host, port) => true;
+      ..idleTimeout = const Duration(seconds: 3);
     return IOClient(httpClient);
   }
 
@@ -55,11 +51,6 @@ class ApiService {
           if (userId != null) 'X-User-Id': userId,
         };
 
-        // Kalau URL pakai IP, override Host header
-        if (RegExp(r'^https?://\d+\.\d+\.\d+\.\d+').hasMatch(endpoint)) {
-          headers['Host'] = _domainHeader;
-        }
-
         http.Response res;
         if (method == 'GET') {
           res = await client.get(uri, headers: headers).timeout(const Duration(seconds: 15));
@@ -68,14 +59,13 @@ class ApiService {
         }
 
         if (res.statusCode >= 200 && res.statusCode < 300) {
-          await _saveWorkingEndpoint(endpoint);
           return jsonDecode(res.body);
         } else if (res.statusCode == 401 || res.statusCode == 400 || res.statusCode == 404) {
           return jsonDecode(res.body);
         }
 
         errors.add('$endpoint: HTTP ${res.statusCode}');
-        lastError = 'HTTP ${res.statusCode} dari $endpoint';
+        lastError = 'HTTP ${res.statusCode}';
       } catch (e) {
         errors.add('$endpoint: $e');
         lastError = e.toString();
@@ -92,16 +82,6 @@ class ApiService {
       'error': 'Koneksi gagal: $lastError',
       'tried_endpoints': errors,
     };
-  }
-
-  static Future<void> _saveWorkingEndpoint(String endpoint) async {
-    final p = await SharedPreferences.getInstance();
-    await p.setString('working_endpoint', endpoint);
-  }
-
-  static Future<String?> getWorkingEndpoint() async {
-    final p = await SharedPreferences.getInstance();
-    return p.getString('working_endpoint');
   }
 
   static Future<Map<String, dynamic>> get(String path) async {
