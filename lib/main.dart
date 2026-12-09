@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'api_service.dart';
 import 'screens/home_screen.dart';
-import 'screens/profile_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/wallet_screen.dart';
+import 'screens/profile_screen.dart';
 
-void main() {
-  runApp(const DuniamuApp());
-}
+void main() => runApp(const DuniamuApp());
 
 class DuniamuApp extends StatelessWidget {
   const DuniamuApp({super.key});
@@ -17,12 +13,7 @@ class DuniamuApp extends StatelessWidget {
     return MaterialApp(
       title: 'Duniamu',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primaryColor: const Color(0xFFFF5E3A),
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        fontFamily: 'Poppins',
-        useMaterial3: true,
-      ),
+      theme: ThemeData(primaryColor: const Color(0xFFFF5E3A), scaffoldBackgroundColor: const Color(0xFFF8FAFC), useMaterial3: true),
       home: const MainScreen(),
     );
   }
@@ -35,21 +26,15 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
-  final List<Widget> _screens = [
-    const HomeScreen(),
-    const ExploreScreen(),
-    const WalletScreen(),
-    const ProfileScreen(),
-  ];
-
+  int _index = 0;
+  final _screens = [const HomeScreen(), const ExploreScreen(), const WalletScreen(), const ProfileScreen()];
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: _screens[_index],
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
+        currentIndex: _index,
+        onTap: (i) => setState(() => _index = i),
         selectedItemColor: const Color(0xFFFF5E3A),
         unselectedItemColor: Colors.grey,
         type: BottomNavigationBarType.fixed,
