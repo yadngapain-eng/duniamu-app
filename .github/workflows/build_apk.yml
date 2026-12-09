@@ -18,8 +18,18 @@ jobs:
         with:
           flutter-version: '3.19.0'
           channel: 'stable'
-      - run: flutter pub get
-      - run: flutter build apk --release
+      
+      # --- PERBAIKAN: Generate file Android yang hilang ---
+      - name: Generate Android files
+        run: |
+          flutter create . --platforms=android --project-name=duniamu_app --org=com.duniamu
+      
+      - name: Get Packages
+        run: flutter pub get
+      
+      - name: Build APK
+        run: flutter build apk --release
+      
       - uses: actions/upload-artifact@v4
         with:
           name: release-apk
