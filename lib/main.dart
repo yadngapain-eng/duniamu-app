@@ -5,10 +5,13 @@ import 'screens/explore_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'screens/profile_screen.dart';
 import 'ad_service.dart';
+import 'floating_log.dart';
+import 'debug_logger.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   AdService.init();
+  DebugLogger().info('App started - v2.0.0');
   runApp(const DuniamuApp());
 }
 
@@ -52,7 +55,14 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_index],
+      body: Stack(
+        children: [
+          // Halaman utama
+          _screens[_index],
+          // Floating Log (melayang di atas semua)
+          const FloatingLog(),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
