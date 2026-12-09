@@ -54,17 +54,13 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(isRegister ? 'Daftar Akun' : 'Masuk Akun'),
-        backgroundColor: Colors.white,
-        elevation: 0,
-      ),
+      appBar: AppBar(title: Text(isRegister ? 'Daftar Akun' : 'Masuk Akun'), backgroundColor: Colors.white, elevation: 0),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
             const SizedBox(height: 32),
-            const Icon(Icons.book, size: 80, color: Color(0xFFFF5E3A)),
+            const Icon(Icons.menu_book, size: 80, color: Color(0xFFFF5E3A)),
             const SizedBox(height: 16),
             Text(isRegister ? 'Buat Akun Baru' : 'Selamat Datang', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
             const SizedBox(height: 32),
@@ -77,20 +73,20 @@ class _LoginScreenState extends State<LoginScreen> {
             if (isRegister) ...[
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Nama', border: OutlineInputBorder()),
+                decoration: InputDecoration(labelText: 'Nama', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
             ],
             TextField(
               controller: emailCtrl,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: 'Email', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: passCtrl,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Password', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: 'Password', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
             ),
             const SizedBox(height: 24),
             SizedBox(
@@ -101,10 +97,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   backgroundColor: const Color(0xFFFF5E3A),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.all(16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: isLoading
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : Text(isRegister ? 'Daftar' : 'Masuk', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                child: isLoading ? const CircularProgressIndicator(color: Colors.white) : Text(isRegister ? 'Daftar' : 'Masuk', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
             TextButton(
