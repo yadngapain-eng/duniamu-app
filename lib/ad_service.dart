@@ -4,57 +4,58 @@ class AdService {
   static const String gameId = '800446413';
   static const String rewardedPlacementId = 'BP_Rewarded_Android';
   static const String interstitialPlacementId = 'BP_Interstitial_Android';
-  static const String bannerPlacementId = 'BP_Banner_Android';
 
-  /// Inisialisasi SDK Unity Ads dengan testMode: false
   static void init() {
     UnityAds.init(
       gameId: gameId,
-      testMode: false, // Production mode (iklan asli)
-      onComplete: () => print('✅ Unity Ads Siap (Test Mode)'),
-      onFailed: (error, message) =>
-          print('❌ Unity Ads Gagal Inisialisasi: $error $message'),
+      testMode: false,
+      onComplete: () => print('✅ Unity Ads Siap'),
+      onFailed: (error, message) => print('❌ Unity Ads Gagal: $error $message'),
     );
   }
 
-  /// 加载并展示激励视频
   static void showRewardedAd({required Function onRewarded}) {
     UnityAds.load(
       placementId: rewardedPlacementId,
       onComplete: (placementId) {
         UnityAds.showVideoAd(
           placementId: placementId,
-          onComplete: (placementId) {
-            print('🎉 Iklan Rewarded Selesai');
-            onRewarded();
-          },
-          onFailed: (placementId, error, message) =>
-              print('❌ Gagal menampilkan iklan: $error $message'),
-          onSkipped: (placementId) =>
-              print('⏭️ Iklan dilewati oleh pengguna'),
+          onComplete: (placementId) => onRewarded(),
+          onFailed: (placementId, error, message) => print('❌ Iklan Gagal: $error'),
+          onSkipped: (placementId) => print('⏭️ Iklan dilewati'),
         );
       },
-      onFailed: (placementId, error, message) =>
-          print('❌ Gagal memuat iklan: $error $message'),
+      onFailed: (placementId, error, message) => print('❌ Load Gagal: $error'),
     );
   }
 
-  /// 加载并展示插屏广告
-  static void showInterstitialAd() {
+  /// Tampilkan Interstitial saat ganti chapter
+  static void showInterstitialAd({required Function onFinished}) {
     UnityAds.load(
       placementId: interstitialPlacementId,
       onComplete: (placementId) {
         UnityAds.showVideoAd(
           placementId: placementId,
-          onComplete: (placementId) => print('🎉 Iklan Interstitial Selesai'),
-          onFailed: (placementId, error, message) =>
-              print('❌ Gagal menampilkan iklan: $error $message'),
-          onSkipped: (placementId) =>
-              print('⏭️ Iklan dilewati oleh pengguna'),
+          // Semua callback (selesai/gagal/skip) memanggil onFinished
+          // agar aplikasi TIDAK macet jika iklan tidak tersedia
+          onComplete: (placementId) {
+            print('✅ Iklan Interstitial Selesai');
+            onFinished();
+          },
+          onFailed: (placementId, error, message) {
+            print('❌ Iklan Interstitial Gagal: $error');
+            onFinished(); // Tetap lanjut ganti chapter
+          },
+          onSkipped: (placementId) {
+            print('⏭️ Iklan Interstitial dilewati');
+            onFinished(); // Tetap lanjut ganti chapter
+          },
         );
       },
-      onFailed: (placementId, error, message) =>
-          print('❌ Gagal memuat iklan: $error $message'),
+      onFailed: (placementId, error, message) {
+        print('❌ Load Interstitial Gagal: $error');
+        onFinished(); // Tetap lanjut ganti chapter
+      },
     );
   }
 }
