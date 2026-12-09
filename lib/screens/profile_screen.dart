@@ -57,7 +57,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Chip(
                   avatar: const Icon(Icons.monetization_on, color: Colors.amber),
                   label: Text('$coinStr Koin', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  backgroundColor: Colors.amber.withValues(alpha: 0.2),
+                  backgroundColor: Colors.amber.withOpacity(0.2),
                 ),
               ],
             ),
