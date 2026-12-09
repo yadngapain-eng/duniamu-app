@@ -26,15 +26,34 @@ jobs:
       
       - name: Clean android folder
         run: |
-          rm -rf android
-          rm -rf test
-          rm -rf .idea
-          rm -f README.md
-          rm -f analysis_options.yaml
+          rm -rf android test .idea README.md analysis_options.yaml
       
-      - name: Generate Android with package duniamu.app.com
+      - name: Generate Android
         run: |
           flutter create . --platforms=android --project-name=duniamu_app --org=duniamu.app.com
+      
+      # === INJECT SEMUA PERMISSION ===
+      - name: Inject ALL permissions to AndroidManifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          cat > /tmp/permissions.xml << 'EOF'
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.VIBRATE"/>
+              <uses-permission android:name="android.permission.WAKE_LOCK"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.CAMERA"/>
+          EOF
+          # Sisipkan permissions SEBELUM <application
+          awk '/<application/ { while ((getline line < "/tmp/permissions.xml") > 0) print line; close("/tmp/permissions.xml") } { print }' $MANIFEST > /tmp/new_manifest.xml
+          mv /tmp/new_manifest.xml $MANIFEST
+          echo "=== AndroidManifest.xml setelah inject ==="
+          cat $MANIFEST
       
       - name: Restore custom icons
         run: |
@@ -44,7 +63,7 @@ jobs:
             fi
           done
       
-      - name: Update AndroidManifest label
+      - name: Update label
         run: |
           sed -i 's/android:label="duniamu_app"/android:label="Duniamu"/' android/app/src/main/AndroidManifest.xml
       
