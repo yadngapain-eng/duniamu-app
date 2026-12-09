@@ -1,27 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'screens/home_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'screens/profile_screen.dart';
-import 'debug_logger.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await _requestPermissions();
+void main() {
   runApp(const DuniamuApp());
-}
-
-Future<void> _requestPermissions() async {
-  try {
-    await [
-      Permission.notification,
-      Permission.storage,
-      Permission.photos,
-    ].request();
-  } catch (e) {
-    // ignore
-  }
 }
 
 class DuniamuApp extends StatelessWidget {
@@ -35,6 +20,11 @@ class DuniamuApp extends StatelessWidget {
         primaryColor: const Color(0xFFFF5E3A),
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
         useMaterial3: true,
+        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFFF5E3A),
+          primary: const Color(0xFFFF5E3A),
+        ),
       ),
       home: const MainScreen(),
     );
@@ -57,27 +47,19 @@ class _MainScreenState extends State<MainScreen> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-    DebugLogger().info('App started');
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // FLOATING LOG DIHAPUS
       body: _screens[_index],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _index,
-        onTap: (i) => setState(() => _index = i),
-        selectedItemColor: const Color(0xFFFF5E3A),
-        unselectedItemColor: Colors.grey,
-        type: BottomNavigationBarType.fixed,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
-          BottomNavigationBarItem(icon: Icon(Icons.book), label: 'Novel'),
-          BottomNavigationBarItem(icon: Icon(Icons.monetization_on), label: 'Koin'),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Akun'),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFFF5E3A).withOpacity(0.2),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Color(0xFFFF5E3A)), label: 'Beranda'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore, color: Color(0xFFFF5E3A)), label: 'Jelajah'),
+          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet, color: Color(0xFFFF5E3A)), label: 'Dompet'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Color(0xFFFF5E3A)), label: 'Akun'),
         ],
       ),
     );
