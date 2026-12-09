@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,17 +11,11 @@ class ApiService {
     'https://duniamu-api.yadngapain.workers.dev/api',
   ];
 
-  // Cache HttpClient agar pakai DNS system Android
-  static HttpClient? _cachedHttpClient;
-
+  // FIX: Jangan pakai ConnectionTask, cukup pakai HttpClient biasa
   static http.Client _createClient() {
-    // Buat HttpClient baru SETIAP request untuk paksa fresh DNS
     final httpClient = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15)
-      ..idleTimeout = const Duration(seconds: 3)
-      // Pakai system DNS resolver (default)
-      ..autoUncompress = true;
-
+      ..idleTimeout = const Duration(seconds: 3);
     return IOClient(httpClient);
   }
 
@@ -41,28 +34,6 @@ class ApiService {
     await p.clear();
   }
 
-  // ============================================================
-  // STRATEGI: Manual DNS Resolution + HTTP request ke IP
-  // ============================================================
-  static Future<String?> _resolveDnsManually(String hostname) async {
-    final logger = DebugLogger();
-    try {
-      // Pakai InternetAddress.lookup yang pakai DNS system Android
-      final addresses = await InternetAddress.lookup(hostname)
-          .timeout(const Duration(seconds: 10));
-      
-      if (addresses.isNotEmpty) {
-        logger.info('DNS resolve $hostname → ${addresses.first.address}');
-        return addresses.first.address;
-      }
-      logger.error('DNS resolve $hostname: 0 alamat');
-      return null;
-    } catch (e) {
-      logger.error('DNS resolve $hostname gagal: $e');
-      return null;
-    }
-  }
-
   static Future<Map<String, dynamic>> _request(String method, String path, {Map<String, dynamic>? body}) async {
     final logger = DebugLogger();
     final userId = await getUserId();
@@ -70,82 +41,48 @@ class ApiService {
 
     for (int i = 0; i < _endpoints.length; i++) {
       final endpoint = _endpoints[i];
+      final fullUrl = '$endpoint$path';
       final startTime = DateTime.now();
-      final host = Uri.parse(endpoint).host;
-      
+      http.Client? client;
+
       try {
-        // STEP 1: Resolve DNS manual pakai system resolver
-        logger.request('$method $endpoint$path');
-        logger.info('Resolving DNS untuk $host...');
-        
-        final ip = await _resolveDnsManually(host);
-        if (ip == null) {
-          throw Exception('DNS resolve gagal untuk $host');
-        }
-
-        // STEP 2: Connect langsung ke IP dengan SNI/host header
-        logger.info('Connecting ke IP $ip (Host: $host)');
-        
-        // Buat HttpClient dengan custom connection factory
-        final httpClient = HttpClient()
-          ..connectionTimeout = const Duration(seconds: 15)
-          ..idleTimeout = const Duration(seconds: 3)
-          ..badCertificateCallback = (cert, h, port) {
-            logger.info('Cert callback: $h');
-            return true;
-          };
-
-        // Override connection untuk pakai IP manual
-        httpClient.connectionFactory = (Uri uri, String? proxyHost, int? proxyPort) async {
-          logger.info('Connecting socket: ${uri.host}:${uri.port}');
-          final socket = await Socket.connect(
-            ip,
-            uri.port,
-            timeout: const Duration(seconds: 15),
-          );
-          logger.success('Socket connected ke $ip');
-          return ConnectionTask.fromSocket(Future.value(socket), () {});
+        client = _createClient();
+        final uri = Uri.parse(fullUrl);
+        final headers = <String, String>{
+          'Content-Type': 'application/json',
+          if (userId != null) 'X-User-Id': userId,
         };
 
-        final client = IOClient(httpClient);
-        
-        try {
-          final uri = Uri.parse('$endpoint$path');
-          final headers = <String, String>{
-            'Content-Type': 'application/json',
-            'Host': host, // Penting: set Host header untuk SNI
-            if (userId != null) 'X-User-Id': userId,
-          };
+        logger.request('$method $fullUrl');
+        if (body != null) logger.request('Body: ${jsonEncode(body)}');
+        if (userId != null) logger.request('UserID: $userId');
 
-          http.Response res;
-          if (method == 'GET') {
-            res = await client.get(uri, headers: headers)
-                .timeout(const Duration(seconds: 15));
-          } else {
-            res = await client.post(uri, headers: headers, body: jsonEncode(body ?? {}))
-                .timeout(const Duration(seconds: 15));
-          }
-
-          final elapsed = DateTime.now().difference(startTime).inMilliseconds;
-          logger.response('HTTP ${res.statusCode} (${elapsed}ms)');
-          logger.response('Body: ${res.body.length > 200 ? res.body.substring(0, 200) + "..." : res.body}');
-
-          if (res.statusCode >= 200 && res.statusCode < 300) {
-            logger.success('$method $path OK via $endpoint');
-            return jsonDecode(res.body);
-          } else if (res.statusCode == 401 || res.statusCode == 400 || res.statusCode == 404) {
-            logger.info('$method $path → HTTP ${res.statusCode}');
-            return jsonDecode(res.body);
-          }
-
-          errors.add('$endpoint: HTTP ${res.statusCode}');
-        } finally {
-          client.close();
+        http.Response res;
+        if (method == 'GET') {
+          res = await client.get(uri, headers: headers).timeout(const Duration(seconds: 15));
+        } else {
+          res = await client.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds: 15));
         }
+
+        final elapsed = DateTime.now().difference(startTime).inMilliseconds;
+        logger.response('HTTP ${res.statusCode} (${elapsed}ms)');
+        logger.response('Body: ${res.body.length > 300 ? res.body.substring(0, 300) + "..." : res.body}');
+
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          logger.success('$method $path OK');
+          return jsonDecode(res.body);
+        } else if (res.statusCode == 401 || res.statusCode == 400 || res.statusCode == 404) {
+          logger.info('$method $path → HTTP ${res.statusCode} (expected)');
+          return jsonDecode(res.body);
+        }
+
+        errors.add('$endpoint: HTTP ${res.statusCode}');
       } catch (e) {
         final elapsed = DateTime.now().difference(startTime).inMilliseconds;
         logger.error('$method $path FAILED (${elapsed}ms): $e');
         errors.add('$endpoint: $e');
+      } finally {
+        client?.close();
       }
 
       if (i < _endpoints.length - 1) {
