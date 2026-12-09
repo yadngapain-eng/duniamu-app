@@ -39,8 +39,9 @@ class _WalletScreenState extends State<WalletScreen> {
         if (!mounted) return;
         if (data['ok'] == true) {
           final added = data['added']?.toString() ?? '0';
+          final rp = ((int.tryParse(added) ?? 0) / 10).toStringAsFixed(1);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Hadiah: $added Koin')),
+            SnackBar(content: Text('Hadiah: $added Koin (Rp $rp)')),
           );
           loadProfile();
         }
@@ -52,10 +53,9 @@ class _WalletScreenState extends State<WalletScreen> {
     final amount = int.tryParse(_amountCtrl.text) ?? 0;
     final account = _accountCtrl.text.trim();
 
-    // FIX: bungkus dengan blok + return; bukan return showSnackBar()
-    if (amount < 10000) {
+    if (amount < 5000) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Minimal 10.000 Koin')),
+        const SnackBar(content: Text('Minimal 5.000 Koin (Rp 500)')),
       );
       return;
     }
@@ -87,6 +87,11 @@ class _WalletScreenState extends State<WalletScreen> {
     }
   }
 
+  String _formatRupiah(int c) {
+    final rp = c / 10;
+    return rp >= 1 ? 'Rp ${rp.toStringAsFixed(1)}' : 'Rp ${rp.toStringAsFixed(2)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) return const Center(child: CircularProgressIndicator());
@@ -97,9 +102,7 @@ class _WalletScreenState extends State<WalletScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.history, color: Color(0xFFFF5E3A)),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => const WithdrawHistoryScreen(),
-            )),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WithdrawHistoryScreen())),
           ),
         ],
       ),
@@ -111,30 +114,17 @@ class _WalletScreenState extends State<WalletScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.grey[900]!, Colors.grey[800]!],
-                ),
+                gradient: LinearGradient(colors: [Colors.grey[900]!, Colors.grey[800]!]),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
-                    blurRadius: 15,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
               ),
               child: Column(
                 children: [
-                  const Text('Total Saldo Koin',
-                      style: TextStyle(color: Colors.white70, fontSize: 14)),
-                  Text('$coin',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 48,
-                          fontWeight: FontWeight.bold)),
-                  Text('Setara dengan Rp $coin',
-                      style:
-                          const TextStyle(color: Colors.amber, fontSize: 16)),
+                  const Text('Total Saldo Koin', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                  Text('$coin', style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
+                  Text('≈ ${_formatRupiah(coin)}', style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  const Text('10 Koin = Rp 1', style: TextStyle(color: Colors.white38, fontSize: 11)),
                 ],
               ),
             ),
@@ -142,58 +132,36 @@ class _WalletScreenState extends State<WalletScreen> {
             ElevatedButton.icon(
               onPressed: tontonIklan,
               icon: const Icon(Icons.play_circle),
-              label: const Text('Tonton Iklan (+1 - 100 Koin)'),
+              label: const Text('Tonton Iklan (+5 - 30 Koin)'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.amber,
                 foregroundColor: Colors.black,
                 minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
             ),
             const SizedBox(height: 32),
-            const Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Tarik Dana',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            const Align(alignment: Alignment.centerLeft, child: Text('Tarik Dana', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            const SizedBox(height: 4),
+            const Align(alignment: Alignment.centerLeft, child: Text('Minimal 5.000 Koin = Rp 500', style: TextStyle(fontSize: 12, color: Colors.grey))),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _method,
-              decoration: InputDecoration(
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                filled: true,
-                fillColor: Colors.white,
-              ),
-              items: ['DANA', 'OVO', 'Pulsa']
-                  .map((e) => DropdownMenuItem(value: e, child: Text(e)))
-                  .toList(),
+              decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
+              items: ['DANA', 'OVO', 'Pulsa'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (v) => setState(() => _method = v!),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _accountCtrl,
               keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: 'Nomor HP / Akun',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                filled: true,
-                fillColor: Colors.white,
-              ),
+              decoration: InputDecoration(labelText: 'Nomor HP / Akun', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: 'Jumlah Koin (Min 10.000)',
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                filled: true,
-                fillColor: Colors.white,
-              ),
+              decoration: InputDecoration(labelText: 'Jumlah Koin (Min 5.000)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
@@ -202,12 +170,9 @@ class _WalletScreenState extends State<WalletScreen> {
                 backgroundColor: const Color(0xFFFF5E3A),
                 foregroundColor: Colors.white,
                 minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              child: const Text('Proses Penarikan',
-                  style:
-                      TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              child: const Text('Proses Penarikan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             ),
           ],
         ),
