@@ -12,6 +12,7 @@ class ReadScreen extends StatefulWidget {
 class _ReadScreenState extends State<ReadScreen> {
   Map<String, dynamic>? chapter;
   bool isLoading = true;
+  String? error;
 
   @override
   void initState() {
@@ -21,9 +22,13 @@ class _ReadScreenState extends State<ReadScreen> {
 
   Future<void> loadChapter() async {
     final data = await ApiService.get('/chapters/${widget.chapterId}');
-    if (data['ok']) {
+    if (mounted) {
       setState(() {
-        chapter = data['chapter'];
+        if (data['ok'] == true) {
+          chapter = data['chapter'];
+        } else {
+          error = data['error'] ?? 'Gagal memuat';
+        }
         isLoading = false;
       });
     }
@@ -31,7 +36,13 @@ class _ReadScreenState extends State<ReadScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A))));
+    if (error != null) return Scaffold(
+      appBar: AppBar(title: Text(widget.novelTitle)),
+      body: Center(child: Text(error!, style: const TextStyle(color: Colors.red))),
+    );
+    if (chapter == null) return const Scaffold(body: Center(child: Text('Chapter tidak ada')));
+
     return Scaffold(
       appBar: AppBar(title: Text(widget.novelTitle), backgroundColor: Colors.white, elevation: 0),
       body: SingleChildScrollView(
