@@ -6,11 +6,11 @@ class AdService {
   static const String interstitialPlacementId = 'BP_Interstitial_Android';
   static const String bannerPlacementId = 'BP_Banner_Android';
 
-  /// Inisialisasi SDK Unity Ads dengan testMode: true
+  /// Inisialisasi SDK Unity Ads dengan testMode: false
   static void init() {
     UnityAds.init(
       gameId: gameId,
-      testMode: true, // <-- 官方测试模式
+      testMode: false, // Production mode (iklan asli)
       onComplete: () => print('✅ Unity Ads Siap (Test Mode)'),
       onFailed: (error, message) =>
           print('❌ Unity Ads Gagal Inisialisasi: $error $message'),
