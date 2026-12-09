@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'screens/home_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/wallet_screen.dart';
@@ -6,8 +7,33 @@ import 'screens/profile_screen.dart';
 import 'floating_log.dart';
 import 'debug_logger.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await _requestAllPermissions();
   runApp(const DuniamuApp());
+}
+
+Future<void> _requestAllPermissions() async {
+  final logger = DebugLogger();
+  logger.info('Requesting permissions...');
+  
+  try {
+    // Request multiple permissions sekaligus
+    Map<Permission, PermissionStatus> statuses = await [
+      Permission.notification,
+      Permission.storage,
+      Permission.photos,
+      Permission.camera,
+    ].request();
+    
+    statuses.forEach((permission, status) {
+      logger.info('$permission: $status');
+    });
+    
+    logger.success('Permissions requested');
+  } catch (e) {
+    logger.error('Error requesting permissions: $e');
+  }
 }
 
 class DuniamuApp extends StatelessWidget {
@@ -45,7 +71,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    DebugLogger().info('App started - v1.2.0+6');
+    DebugLogger().info('App started - v1.4.0+8');
   }
 
   @override
@@ -53,9 +79,7 @@ class _MainScreenState extends State<MainScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // Halaman utama
           _screens[_index],
-          // Floating log (di atas semua halaman)
           const FloatingLog(),
         ],
       ),
