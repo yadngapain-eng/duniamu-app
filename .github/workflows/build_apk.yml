@@ -10,18 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
       - uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
           java-version: '17'
-      
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.19.0'
           channel: 'stable'
       
-      # 1. Hapus folder android lama kalau ada, biar flutter create fresh
       - name: Clean android folder
         run: |
           rm -rf android
@@ -30,23 +27,27 @@ jobs:
           rm -f README.md
           rm -f analysis_options.yaml
       
-      # 2. Generate ulang android folder dari template Flutter 3.19
-      - name: Generate Android
+      - name: Generate Android with package duniamu.app.com
         run: |
-          flutter create . --platforms=android --project-name=duniamu_app --org=com.duniamu
+          flutter create . --platforms=android --project-name=duniamu_app --org=duniamu.app.com
       
-      # 3. Ambil dependencies
+      - name: Update AndroidManifest label
+        run: |
+          sed -i 's/android:label="duniamu_app"/android:label="Duniamu"/' android/app/src/main/AndroidManifest.xml
+      
       - name: Get Packages
         run: flutter pub get
       
-      # 4. Build APK
       - name: Build APK
         run: flutter build apk --release
       
-      # 5. Upload APK
+      - name: Rename APK
+        run: |
+          mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/duniamu.apk
+      
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: duniamu-apk
+          path: build/app/outputs/flutter-apk/duniamu.apk
           retention-days: 30
