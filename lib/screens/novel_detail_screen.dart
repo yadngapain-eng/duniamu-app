@@ -14,6 +14,7 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
   Map<String, dynamic>? novel;
   List<dynamic> chapters = [];
   bool isLoading = true;
+  String? error;
 
   @override
   void initState() {
@@ -22,11 +23,16 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
   }
 
   Future<void> loadDetail() async {
+    setState(() { isLoading = true; error = null; });
     final data = await ApiService.get('/novels/${widget.id}');
-    if (data['ok']) {
+    if (mounted) {
       setState(() {
-        novel = data['novel'];
-        chapters = data['chapters'];
+        if (data['ok'] == true) {
+          novel = data['novel'];
+          chapters = data['chapters'] ?? [];
+        } else {
+          error = data['error'] ?? 'Gagal memuat';
+        }
         isLoading = false;
       });
     }
@@ -34,7 +40,13 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A))));
+    if (error != null) return Scaffold(
+      appBar: AppBar(title: const Text('Error')),
+      body: Center(child: Text(error!, style: const TextStyle(color: Colors.red))),
+    );
+    if (novel == null) return const Scaffold(body: Center(child: Text('Novel tidak ditemukan')));
+
     return Scaffold(
       appBar: AppBar(title: Text(novel!['title'] ?? ''), backgroundColor: Colors.white, elevation: 0),
       body: ListView(
@@ -45,7 +57,7 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: CachedNetworkImage(imageUrl: novel!['cover'] ?? '', width: 100, height: 140, fit: BoxFit.cover),
+                child: CachedNetworkImage(imageUrl: novel!['cover'] ?? '', width: 100, height: 140, fit: BoxFit.cover, errorWidget: (_, __, ___) => Container(width: 100, height: 140, color: Colors.grey[300])),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -54,7 +66,7 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
                   children: [
                     Text(novel!['title'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
-                    Text('👤 ${novel!['author'] ?? ''}', style: const TextStyle(color: Colors.grey)),
+                    Text(novel!['author'] ?? '', style: const TextStyle(color: Colors.grey)),
                     const SizedBox(height: 4),
                     Chip(label: Text(novel!['category'] ?? 'Horor')),
                   ],
@@ -63,17 +75,20 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(novel!['synopsis'] ?? '', style: const TextStyle(color: Colors.grey)),
+          Text(novel!['synopsis'] ?? '', style: const TextStyle(color: Colors.grey, height: 1.5)),
           const SizedBox(height: 24),
           const Text('Daftar Chapter', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          ...chapters.map((c) => ListTile(
-            title: Text(c['title'] ?? ''),
-            trailing: c['is_locked'] == 1 ? const Icon(Icons.lock, color: Colors.orange) : null,
-            onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => ReadScreen(chapterId: c['id'], novelTitle: novel!['title'])
+          if (chapters.isEmpty)
+            const Padding(padding: EdgeInsets.all(20), child: Text('Belum ada chapter', style: TextStyle(color: Colors.grey)))
+          else
+            ...chapters.map((c) => ListTile(
+              title: Text(c['title'] ?? ''),
+              trailing: c['is_locked'] == 1 ? const Icon(Icons.lock, color: Colors.orange) : const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => ReadScreen(chapterId: c['id'], novelTitle: novel!['title'] ?? '')
+              )),
             )),
-          )),
         ],
       ),
     );
