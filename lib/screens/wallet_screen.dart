@@ -20,8 +20,9 @@ class _WalletScreenState extends State<WalletScreen> {
   Future<void> loadProfile() async {
     final data = await ApiService.get('/me');
     if (data['ok']) {
+      final rawCoin = data['user']['coin'];
       setState(() {
-        coin = (data['user']['coin'] ?? 0).toInt();
+        coin = (rawCoin is int) ? rawCoin : (rawCoin ?? 0).toInt();
         isLoading = false;
       });
     } else {
@@ -32,11 +33,16 @@ class _WalletScreenState extends State<WalletScreen> {
   Future<void> tontonIklan() async {
     final data = await ApiService.post('/reward/iklan', {});
     if (data['ok']) {
-      final added = (data['added'] ?? 0).toInt();
-      setState(() => coin += added);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('🎉 Dapat $added koin!')),
-      );
+      final rawAdded = data['added'];
+      final int added = (rawAdded is int) ? rawAdded : (rawAdded ?? 0).toInt();
+      setState(() {
+        coin = coin + added;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('🎉 Dapat ' + added.toString() + ' koin!')),
+        );
+      }
     }
   }
 
