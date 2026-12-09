@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:developer' as developer;
 
 class DebugLogger {
   static final DebugLogger _instance = DebugLogger._internal();
@@ -10,29 +11,30 @@ class DebugLogger {
 
   void log(String type, String message) {
     final time = DateTime.now().toString().substring(11, 19);
-    final icon = _getIcon(type);
-    _logs.add('[$time] $icon $message');
-    if (_logs.length > 300) _logs.removeAt(0); // Batasi 300 baris
+    String icon = '📝';
+    if (type == 'INFO') icon = 'ℹ️';
+    if (type == 'SUCCESS') icon = '✅';
+    if (type == 'ERROR') icon = '❌';
+    if (type == 'REQ') icon = '⬆️';
+    if (type == 'RES') icon = '⬇️';
+    if (type == 'WARN') icon = '⚠️';
+
+    final logLine = '[$time] $icon $message';
+    _logs.add(logLine);
+    
+    // Batasi maksimal 300 baris
+    if (_logs.length > 300) _logs.removeAt(0);
+    
     notifier.value++;
-    debugPrint('[$type] $message');
+    developer.log(logLine, name: 'Duniamu');
   }
 
   void info(String msg) => log('INFO', msg);
-  void error(String msg) => log('ERROR', msg);
   void success(String msg) => log('SUCCESS', msg);
+  void error(String msg) => log('ERROR', msg);
+  void warn(String msg) => log('WARN', msg);
   void request(String msg) => log('REQ', msg);
   void response(String msg) => log('RES', msg);
-
-  String _getIcon(String type) {
-    switch (type) {
-      case 'INFO': return 'ℹ️';
-      case 'ERROR': return '❌';
-      case 'SUCCESS': return '✅';
-      case 'REQ': return '⬆️';
-      case 'RES': return '⬇️';
-      default: return '📝';
-    }
-  }
 
   List<String> getLogs() => List.unmodifiable(_logs);
   String getAll() => _logs.join('\n');
