@@ -10,8 +10,9 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   int coin = 0;
   bool isLoading = true;
-  String? error;
-  String? userName;
+  final _amountCtrl = TextEditingController();
+  final _accountCtrl = TextEditingController();
+  String _method = 'DANA';
 
   @override
   void initState() {
@@ -20,111 +21,121 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Future<void> loadProfile() async {
-    setState(() { isLoading = true; error = null; });
     final data = await ApiService.get('/user/me');
     if (mounted) {
       setState(() {
-        if (data['ok'] == true && data['user'] != null) {
-          final rawCoin = data['user']['coin'];
-          coin = (rawCoin is int) ? rawCoin : 0;
-          userName = data['user']['name'];
-        } else {
-          error = data['error'] ?? 'Login dulu untuk lihat koin';
-        }
+        coin = data['ok'] == true ? (data['user']['coin'] ?? 0) : 0;
         isLoading = false;
       });
     }
   }
 
   Future<void> tontonIklan() async {
-    if (userName == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Login dulu di menu Akun!')),
-      );
-      return;
-    }
-
     final data = await ApiService.post('/reward/iklan', {});
-    if (!mounted) return;
-    if (data['ok'] == true) {
-      final rawAdded = data['added'];
-      final int added = (rawAdded is int) ? rawAdded : 0;
-      setState(() => coin = coin + added);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('🎉 Dapat $added koin!')),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(data['error'] ?? 'Gagal klaim')),
-      );
+    if (mounted) {
+      if (data['ok'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🎉 Dapat \${data['added']} Koin!')));
+        loadProfile();
+      }
+    }
+  }
+
+  Future<void> withdraw() async {
+    final amount = int.tryParse(_amountCtrl.text) ?? 0;
+    final account = _accountCtrl.text;
+    if (amount < 10000) return ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Minimal 10.000 Koin')));
+    if (account.isEmpty) return ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Masukkan nomor akun')));
+
+    final data = await ApiService.post('/withdraw', {'amount': amount, 'method': _method, 'account': account});
+    if (mounted) {
+      if (data['ok'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Penarikan berhasil diproses!')));
+        _amountCtrl.clear();
+        _accountCtrl.clear();
+        loadProfile();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['error'] ?? 'Gagal withdraw')));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) return const Center(child: CircularProgressIndicator());
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dompet Koin'),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(onPressed: loadProfile, icon: const Icon(Icons.refresh))
-        ],
-      ),
-      body: isLoading
-        ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A)))
-        : error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.lock_outline, size: 64, color: Colors.orange),
-                    const SizedBox(height: 16),
-                    Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey)),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: loadProfile,
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF5E3A)),
-                      child: const Text('Coba Lagi', style: TextStyle(color: Colors.white)),
-                    ),
-                  ],
-                ),
+      appBar: AppBar(title: const Text('Dompet & Withdraw'), backgroundColor: Colors.white, elevation: 0),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            // Coin Card
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [Colors.grey[900]!, Colors.grey[800]!]),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF111111), Color(0xFF333333)]),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    children: [
-                      Text('Halo, $userName', style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                      const SizedBox(height: 8),
-                      const Text('Total Saldo Koin', style: TextStyle(color: Colors.white70)),
-                      Text('$coin', style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
-                      Text('Setara dengan Rp $coin', style: const TextStyle(color: Colors.amber)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: tontonIklan,
-                  icon: const Icon(Icons.play_circle),
-                  label: const Text('Tonton Iklan (+1 - 100 Koin)'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.amber,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.all(16),
-                  ),
-                ),
-              ],
+              child: Column(
+                children: [
+                  const Text('Total Saldo Koin', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                  Text('\$coin', style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
+                  Text('Setara dengan Rp \$coin', style: const TextStyle(color: Colors.amber, fontSize: 16)),
+                ],
+              ),
             ),
+            const SizedBox(height: 16),
+
+            // Tonton Iklan Button
+            ElevatedButton.icon(
+              onPressed: tontonIklan,
+              icon: const Icon(Icons.play_circle),
+              label: const Text('Tonton Iklan (+1 - 100 Koin)'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.amber,
+                foregroundColor: Colors.black,
+                minimumSize: const Size(double.infinity, 50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+            const SizedBox(height: 32),
+
+            // Withdraw Form
+            const Align(alignment: Alignment.centerLeft, child: Text('Tarik Dana', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: _method,
+              decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
+              items: ['DANA', 'OVO', 'Pulsa'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+              onChanged: (v) => setState(() => _method = v!),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _accountCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(labelText: 'Nomor HP / Akun', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: 'Jumlah Koin (Min 10.000)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: withdraw,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF5E3A),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(double.infinity, 50),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+              child: const Text('Proses Penarikan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
