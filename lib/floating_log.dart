@@ -17,7 +17,7 @@ class _FloatingLogState extends State<FloatingLog> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        // Floating button
+        // Tombol Melayang
         Positioned(
           left: _position.dx,
           top: _position.dy,
@@ -40,12 +40,13 @@ class _FloatingLogState extends State<FloatingLog> {
               child: Icon(
                 _isOpen ? Icons.close : Icons.bug_report,
                 color: Colors.white,
-                size: 20,
+                size: 24,
               ),
             ),
           ),
         ),
-        // Panel log
+        
+        // Panel Log
         if (_isOpen)
           Positioned(
             left: 16,
@@ -72,12 +73,8 @@ class _FloatingLogState extends State<FloatingLog> {
                       children: [
                         const Icon(Icons.terminal, color: Colors.white, size: 18),
                         const SizedBox(width: 8),
-                        const Text(
-                          'Logcat',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                        ),
+                        const Text('Logcat (Debug)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                         const Spacer(),
-                        // Copy button
                         GestureDetector(
                           onTap: () {
                             Clipboard.setData(ClipboardData(text: logger.getAll()));
@@ -87,10 +84,7 @@ class _FloatingLogState extends State<FloatingLog> {
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.white24,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
+                            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)),
                             child: const Row(
                               children: [
                                 Icon(Icons.copy, color: Colors.white, size: 14),
@@ -101,7 +95,6 @@ class _FloatingLogState extends State<FloatingLog> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        // Clear button
                         GestureDetector(
                           onTap: () {
                             logger.clear();
@@ -109,10 +102,7 @@ class _FloatingLogState extends State<FloatingLog> {
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.red,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
+                            decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
                             child: const Row(
                               children: [
                                 Icon(Icons.delete, color: Colors.white, size: 14),
@@ -125,7 +115,7 @@ class _FloatingLogState extends State<FloatingLog> {
                       ],
                     ),
                   ),
-                  // Log content
+                  // Isi Log
                   Expanded(
                     child: ValueListenableBuilder<int>(
                       valueListenable: logger.notifier,
@@ -133,11 +123,7 @@ class _FloatingLogState extends State<FloatingLog> {
                         final logs = logger.getLogs();
                         if (logs.isEmpty) {
                           return const Center(
-                            child: Text(
-                              'Belum ada log.\nCoba buka halaman.',
-                              style: TextStyle(color: Colors.white54, fontSize: 12),
-                              textAlign: TextAlign.center,
-                            ),
+                            child: Text('Belum ada log.\nCoba buka halaman.', style: TextStyle(color: Colors.white54, fontSize: 12), textAlign: TextAlign.center),
                           );
                         }
                         return ListView.builder(
@@ -150,17 +136,13 @@ class _FloatingLogState extends State<FloatingLog> {
                             else if (log.contains('✅')) color = Colors.greenAccent;
                             else if (log.contains('⬆️')) color = Colors.cyanAccent;
                             else if (log.contains('⬇️')) color = Colors.amberAccent;
+                            else if (log.contains('⚠️')) color = Colors.orangeAccent;
 
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 2),
                               child: SelectableText(
                                 log,
-                                style: TextStyle(
-                                  color: color,
-                                  fontSize: 10,
-                                  fontFamily: 'monospace',
-                                  height: 1.4,
-                                ),
+                                style: TextStyle(color: color, fontSize: 10, fontFamily: 'monospace', height: 1.4),
                               ),
                             );
                           },
