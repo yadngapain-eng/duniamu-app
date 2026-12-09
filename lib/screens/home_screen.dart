@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:shimmer/shimmer.dart';
 import '../api_service.dart';
 import 'novel_detail_screen.dart';
 
@@ -11,121 +12,167 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<dynamic> novels = [];
+  Map<String, dynamic>? user;
   bool isLoading = true;
-  String? error;
 
   @override
   void initState() {
     super.initState();
-    loadNovels();
+    loadData();
   }
 
-  Future<void> loadNovels() async {
-    setState(() { isLoading = true; error = null; });
-    final data = await ApiService.get('/novels');
+  Future<void> loadData() async {
+    final resNovels = await ApiService.get('/novels');
+    final resUser = await ApiService.get('/user/me');
     if (mounted) {
       setState(() {
-        if (data['ok'] == true && data['novels'] != null) {
-          novels = data['novels'];
-        } else {
-          error = data['error'] ?? 'Gagal memuat data';
-        }
+        novels = resNovels['novels'] ?? [];
+        user = resUser['ok'] == true ? resUser['user'] : null;
         isLoading = false;
       });
+    }
+  }
+
+  Future<void> checkIn() async {
+    final res = await ApiService.post('/checkin', {});
+    if (mounted) {
+      if (res['ok'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🎉 Berhasil Check-in! +${res['added']} Koin')));
+        loadData();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['error'] ?? 'Gagal Check-in')));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Duniamu', style: TextStyle(color: Color(0xFFFF5E3A), fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
-        elevation: 0,
-      ),
-      body: RefreshIndicator(
-        onRefresh: loadNovels,
-        child: isLoading
-          ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A)))
-          : error != null
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: loadData,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                    const SizedBox(height: 16),
-                    Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
-                    const SizedBox(height: 16),
-                    ElevatedButton(onPressed: loadNovels, child: const Text('Coba Lagi')),
+                    const Text('Duniamu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF5E3A))),
+                    if (user != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(color: Colors.amber.withOpacity(0.2), borderRadius: BorderRadius.circular(20)),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.monetization_on, color: Colors.amber, size: 18),
+                            const SizedBox(width: 4),
+                            Text('\${user!['coin']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          ],
+                        ),
+                      )
                   ],
                 ),
-              )
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFFFF5E3A), Color(0xFFFF8A65)]),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Column(
-                      children: [
-                        Text('Baca Novel Dapat Uang', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
-                        SizedBox(height: 8),
-                        Text('Kumpulkan koin dan tarik ke DANA/OVO', style: TextStyle(color: Colors.white70, fontSize: 14)),
-                      ],
+                const SizedBox(height: 20),
+
+                // Banner Promo
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFF5E3A), Color(0xFFFF8A65)]),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [BoxShadow(color: const Color(0xFFFF5E3A).withOpacity(0.4), blurRadius: 15, offset: const Offset(0, 8))],
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Baca Novel,\nDapat Saldo Nyata!', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, height: 1.3)),
+                      SizedBox(height: 8),
+                      Text('Kumpulkan koin dan tarik ke DANA/OVO.', style: TextStyle(color: Colors.white70, fontSize: 14)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Check-in Button
+                if (user != null)
+                  GestureDetector(
+                    onTap: checkIn,
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFFF5E3A), width: 2),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.calendar_today, color: Color(0xFFFF5E3A)),
+                          SizedBox(width: 12),
+                          Expanded(child: Text('Klaim Koin Harian', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                          Icon(Icons.chevron_right, color: Colors.grey),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  const Text('Populer Hari Ini', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  novels.isEmpty
-                    ? const Center(child: Padding(padding: EdgeInsets.all(40), child: Text('Belum ada novel')))
-                    : GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2, childAspectRatio: 0.65, crossAxisSpacing: 12, mainAxisSpacing: 12,
-                        ),
-                        itemCount: novels.length,
-                        itemBuilder: (context, index) {
-                          final n = novels[index];
-                          return GestureDetector(
-                            onTap: () => Navigator.push(context, MaterialPageRoute(
-                              builder: (_) => NovelDetailScreen(id: n['id'])
-                            )),
-                            child: Container(
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)]),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ClipRRect(
-                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                                    child: CachedNetworkImage(
-                                      imageUrl: n['cover'] ?? '',
-                                      height: 180, width: double.infinity, fit: BoxFit.cover,
-                                      errorWidget: (_, __, ___) => Container(height: 180, color: Colors.grey[300], child: const Icon(Icons.book)),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(n['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                        Text('${n['author'] ?? ''}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                const SizedBox(height: 24),
+
+                // Populer Section
+                const Text('Populer Hari Ini', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+
+                if (isLoading)
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.65, crossAxisSpacing: 16, mainAxisSpacing: 16),
+                    itemCount: 4,
+                    itemBuilder: (_, __) => Shimmer.fromColors(
+                      baseColor: Colors.grey[300]!,
+                      highlightColor: Colors.grey[100]!,
+                      child: Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16))),
+                    ),
+                  )
+                else
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.65, crossAxisSpacing: 16, mainAxisSpacing: 16),
+                    itemCount: novels.length,
+                    itemBuilder: (context, i) {
+                      final n = novels[i];
+                      return GestureDetector(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NovelDetailScreen(id: n['id']))),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: CachedNetworkImage(
+                                  imageUrl: n['cover'] ?? '',
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, __) => Container(color: Colors.grey[200]),
+                                  errorWidget: (_, __, ___) => Container(color: Colors.grey[300], child: const Icon(Icons.book)),
+                                ),
                               ),
                             ),
-                          );
-                        },
-                      ),
-                ],
-              ),
+                            const SizedBox(height: 8),
+                            Text(n['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(n['author'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
