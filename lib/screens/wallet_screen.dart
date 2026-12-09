@@ -45,7 +45,6 @@ class _WalletScreenState extends State<WalletScreen> {
         }
       },
     );
-  }}
   }
 
   Future<void> withdraw() async {
@@ -101,7 +100,7 @@ class _WalletScreenState extends State<WalletScreen> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: [Colors.grey[900]!, Colors.grey[800]!]),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 15, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
               ),
               child: Column(
                 children: [
@@ -127,7 +126,7 @@ class _WalletScreenState extends State<WalletScreen> {
             const Align(alignment: Alignment.centerLeft, child: Text('Tarik Dana', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: _method,
+              value: _method,
               decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
               items: ['DANA', 'OVO', 'Pulsa'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (v) => setState(() => _method = v!),
