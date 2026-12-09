@@ -19,80 +19,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> loadProfile() async {
-    setState(() => isLoading = true);
-    final userId = await ApiService.getUserId();
-    if (userId == null) {
-      setState(() { user = null; isLoading = false; });
-      return;
-    }
     final data = await ApiService.get('/user/me');
     if (mounted) {
       setState(() {
-        user = (data['ok'] == true) ? data['user'] : null;
+        user = data['ok'] == true ? data['user'] : null;
         isLoading = false;
       });
     }
   }
 
-  Future<void> logout() async {
-    await ApiService.logout();
-    if (mounted) loadProfile();
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A))));
-
-    if (user == null) {
-      return LoginScreen(onLoginSuccess: loadProfile);
-    }
-
-    final name = user!['name'] ?? 'Pengguna';
-    final email = user!['email'] ?? '';
-    final coin = (user!['coin'] is int) ? user!['coin'] : 0;
+    if (isLoading) return const Center(child: CircularProgressIndicator());
+    if (user == null) return LoginScreen(onLoginSuccess: loadProfile);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Saya'), backgroundColor: Colors.white, elevation: 0),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircleAvatar(
-                radius: 50,
-                backgroundColor: const Color(0xFFFF5E3A),
-                child: Text(
-                  name.toString().isNotEmpty ? name.toString()[0].toUpperCase() : 'U',
-                  style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Center(
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 50,
+                  backgroundColor: const Color(0xFFFF5E3A),
+                  child: Text((user!['name'] ?? 'U')[0].toUpperCase(), style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              Text(email, style: const TextStyle(color: Colors.grey)),
-              const SizedBox(height: 16),
-              Chip(
-                avatar: const Icon(Icons.monetization_on, color: Colors.amber),
-                label: Text('$coin Koin', style: const TextStyle(fontWeight: FontWeight.bold)),
-                backgroundColor: Colors.amber.shade100,
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: logout,
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Keluar Akun'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.all(16),
-                  ),
+                const SizedBox(height: 16),
+                Text(user!['name'] ?? 'User', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                Text(user!['email'] ?? '', style: const TextStyle(color: Colors.grey)),
+                const SizedBox(height: 8),
+                Chip(
+                  avatar: const Icon(Icons.monetization_on, color: Colors.amber),
+                  label: Text('\${user!['coin']} Koin', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  backgroundColor: Colors.amber.withOpacity(0.2),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(height: 32),
+          _buildMenuItem(Icons.history, 'Riwayat Bacaan', () {}),
+          _buildMenuItem(Icons.bookmark, 'Novel Tersimpan', () {}),
+          _buildMenuItem(Icons.help_outline, 'Bantuan & FAQ', () {}),
+          _buildMenuItem(Icons.logout, 'Keluar Akun', () async {
+            await ApiService.logout();
+            loadProfile();
+          }, isRed: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuItem(IconData icon, String title, VoidCallback onTap, {bool isRed = false}) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.grey.shade200)),
+      child: ListTile(
+        leading: Icon(icon, color: isRed ? Colors.red : const Color(0xFFFF5E3A)),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: isRed ? Colors.red : Colors.black)),
+        trailing: const Icon(Icons.chevron_right, color: Colors.grey),
+        onTap: onTap,
       ),
     );
   }
