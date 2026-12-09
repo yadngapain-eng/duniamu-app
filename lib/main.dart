@@ -4,8 +4,11 @@ import 'screens/home_screen.dart';
 import 'screens/explore_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'screens/profile_screen.dart';
+import 'ad_service.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  AdService.init();
   runApp(const DuniamuApp());
 }
 
