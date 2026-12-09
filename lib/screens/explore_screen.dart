@@ -11,94 +11,113 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   List<dynamic> novels = [];
-  String currentCat = 'Semua';
+  List<dynamic> filteredNovels = [];
   bool isLoading = true;
-  String? error;
-  final cats = ['Semua', 'Horor', 'Thriller', 'Misteri', 'Urban Legend'];
+  String selectedCategory = 'Semua';
+  final TextEditingController _searchController = TextEditingController();
+  final categories = ['Semua', 'Horor', 'Thriller', 'Misteri'];
 
   @override
   void initState() {
     super.initState();
-    loadNovels('Semua');
+    loadNovels();
   }
 
-  Future<void> loadNovels(String cat) async {
-    setState(() { isLoading = true; error = null; });
-    final data = await ApiService.get('/novels?category=$cat');
+  Future<void> loadNovels() async {
+    final res = await ApiService.get('/novels');
     if (mounted) {
       setState(() {
-        if (data['ok'] == true && data['novels'] != null) {
-          novels = data['novels'];
-        } else {
-          error = data['error'] ?? 'Gagal memuat';
-        }
+        novels = res['novels'] ?? [];
+        filteredNovels = novels;
         isLoading = false;
       });
     }
   }
 
+  void filterData() {
+    setState(() {
+      filteredNovels = novels.where((n) {
+        final matchCategory = selectedCategory == 'Semua' || n['category'] == selectedCategory;
+        final matchSearch = n['title'].toString().toLowerCase().contains(_searchController.text.toLowerCase());
+        return matchCategory && matchSearch;
+      }).toList();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Perpustakaan'), backgroundColor: Colors.white, elevation: 0),
+      appBar: AppBar(
+        title: TextField(
+          controller: _searchController,
+          decoration: const InputDecoration(
+            hintText: 'Cari judul novel...',
+            border: InputBorder.none,
+            prefixIcon: Icon(Icons.search),
+          ),
+          onChanged: (_) => filterData(),
+        ),
+        backgroundColor: Colors.white,
+        elevation: 0,
+      ),
       body: Column(
         children: [
-          SizedBox(
-            height: 50,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: cats.length,
-              itemBuilder: (_, i) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(cats[i]),
-                  selected: currentCat == cats[i],
-                  onSelected: (_) { setState(() => currentCat = cats[i]); loadNovels(cats[i]); },
-                  selectedColor: const Color(0xFFFF5E3A),
-                  labelStyle: TextStyle(color: currentCat == cats[i] ? Colors.white : Colors.black),
-                ),
-              ),
+          // Category Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: categories.map((cat) {
+                final isSelected = selectedCategory == cat;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(cat),
+                    selected: isSelected,
+                    onSelected: (_) {
+                      setState(() => selectedCategory = cat);
+                      filterData();
+                    },
+                    selectedColor: const Color(0xFFFF5E3A),
+                    labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontWeight: FontWeight.bold),
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: Colors.grey.shade300),
+                  ),
+                );
+              }).toList(),
             ),
           ),
+          // Grid Novel
           Expanded(
             child: isLoading
-              ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A)))
-              : error != null
-                ? Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Icon(Icons.error, size: 64, color: Colors.red),
-                    const SizedBox(height: 16),
-                    Text(error!, style: const TextStyle(color: Colors.red)),
-                    const SizedBox(height: 16),
-                    ElevatedButton(onPressed: () => loadNovels(currentCat), child: const Text('Coba Lagi')),
-                  ]))
-                : novels.isEmpty
-                  ? const Center(child: Text('Belum ada novel di kategori ini'))
-                  : GridView.builder(
-                      padding: const EdgeInsets.all(16),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2, childAspectRatio: 0.65, crossAxisSpacing: 12, mainAxisSpacing: 12,
-                      ),
-                      itemCount: novels.length,
-                      itemBuilder: (context, i) {
-                        final n = novels[i];
-                        return GestureDetector(
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NovelDetailScreen(id: n['id']))),
-                          child: Container(
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                            child: Column(
-                              children: [
-                                Expanded(child: ClipRRect(
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                                  child: CachedNetworkImage(imageUrl: n['cover'] ?? '', fit: BoxFit.cover, width: double.infinity, errorWidget: (_, __, ___) => Container(color: Colors.grey[300])),
-                                )),
-                                Padding(padding: const EdgeInsets.all(8), child: Text(n['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                              ],
+              ? const Center(child: CircularProgressIndicator())
+              : filteredNovels.isEmpty
+                ? const Center(child: Text('Novel tidak ditemukan'))
+                : GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.65, crossAxisSpacing: 16, mainAxisSpacing: 16),
+                    itemCount: filteredNovels.length,
+                    itemBuilder: (context, i) {
+                      final n = filteredNovels[i];
+                      return GestureDetector(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => NovelDetailScreen(id: n['id']))),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(16),
+                                child: CachedNetworkImage(imageUrl: n['cover'] ?? '', width: double.infinity, fit: BoxFit.cover),
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
+                            const SizedBox(height: 8),
+                            Text(n['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14), maxLines: 1),
+                            Text(n['author'] ?? '', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
