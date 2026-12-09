@@ -20,18 +20,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> loadProfile() async {
     final data = await ApiService.get('/user/me');
-    if (mounted) {
-      setState(() {
-        user = data['ok'] == true ? data['user'] : null;
-        isLoading = false;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      user = data['ok'] == true ? data['user'] : null;
+      isLoading = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     if (isLoading) return const Center(child: CircularProgressIndicator());
     if (user == null) return LoginScreen(onLoginSuccess: loadProfile);
+
+    final nameStr = user!['name']?.toString() ?? 'User';
+    final emailStr = user!['email']?.toString() ?? '';
+    final coinStr = user!['coin']?.toString() ?? '0';
+    final avatarLetter = nameStr.isNotEmpty ? nameStr[0].toUpperCase() : 'U';
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Saya'), backgroundColor: Colors.white, elevation: 0),
@@ -44,16 +48,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 CircleAvatar(
                   radius: 50,
                   backgroundColor: const Color(0xFFFF5E3A),
-                  child: Text((user!['name'] ?? 'U')[0].toUpperCase(), style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: Text(avatarLetter, style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(height: 16),
-                Text(user!['name'] ?? 'User', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                Text(user!['email'] ?? '', style: const TextStyle(color: Colors.grey)),
+                Text(nameStr, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                Text(emailStr, style: const TextStyle(color: Colors.grey)),
                 const SizedBox(height: 8),
                 Chip(
                   avatar: const Icon(Icons.monetization_on, color: Colors.amber),
-                  label: Text('\${user!['coin']} Koin', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  backgroundColor: Colors.amber.withOpacity(0.2),
+                  label: Text('$coinStr Koin', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  backgroundColor: Colors.amber.withValues(alpha: 0.2),
                 ),
               ],
             ),
