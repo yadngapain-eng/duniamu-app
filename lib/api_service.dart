@@ -3,45 +3,54 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  static const String baseUrl = 'https://api.duniamu.my.id/api';
+  static const String baseUrl = 'https://duniamu.my.id/api';
 
-  static Future<String?> getToken() async {
+  // Simpan user_id
+  static Future<String?> getUserId() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('token');
+    return prefs.getString('user_id');
   }
 
-  static Future<void> saveToken(String token) async {
+  static Future<void> saveUserId(String id) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('token', token);
+    await prefs.setString('user_id', id);
   }
 
   static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
+    await prefs.clear();
   }
 
   static Future<Map<String, dynamic>> get(String path) async {
-    final token = await getToken();
-    final response = await http.get(
-      Uri.parse('$baseUrl$path'),
-      headers: {
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
-    );
-    return jsonDecode(response.body);
+    final userId = await getUserId();
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl$path'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (userId != null) 'X-User-Id': userId,
+        },
+      ).timeout(const Duration(seconds: 15));
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'error': 'Koneksi gagal: $e'};
+    }
   }
 
   static Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) async {
-    final token = await getToken();
-    final response = await http.post(
-      Uri.parse('$baseUrl$path'),
-      headers: {
-        'Content-Type': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode(body),
-    );
-    return jsonDecode(response.body);
+    final userId = await getUserId();
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl$path'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (userId != null) 'X-User-Id': userId,
+        },
+        body: jsonEncode(body),
+      ).timeout(const Duration(seconds: 15));
+      return jsonDecode(response.body);
+    } catch (e) {
+      return {'error': 'Koneksi gagal: $e'};
+    }
   }
 }
