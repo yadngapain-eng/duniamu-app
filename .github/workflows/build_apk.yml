@@ -19,6 +19,11 @@ jobs:
           flutter-version: '3.19.0'
           channel: 'stable'
       
+      - name: Backup custom icons
+        run: |
+          mkdir -p /tmp/custom_icons
+          cp -r android/app/src/main/res/mipmap-* /tmp/custom_icons/ 2>/dev/null || true
+      
       - name: Clean android folder
         run: |
           rm -rf android
@@ -30,6 +35,14 @@ jobs:
       - name: Generate Android with package duniamu.app.com
         run: |
           flutter create . --platforms=android --project-name=duniamu_app --org=duniamu.app.com
+      
+      - name: Restore custom icons
+        run: |
+          for folder in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            if [ -d "/tmp/custom_icons/$folder" ]; then
+              cp /tmp/custom_icons/$folder/*.png android/app/src/main/res/$folder/ 2>/dev/null || true
+            fi
+          done
       
       - name: Update AndroidManifest label
         run: |
