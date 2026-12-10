@@ -117,14 +117,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   Future<void> _downloadChapter() async {
-    if (chapter == null) return;
+    final ch = chapter;
+    if (ch == null) return;
     await OfflineCacheService.saveChapter(
-      chapterId: chapter['id'],
+      chapterId: ch['id'],
       novelId: widget.novelId,
-      title: chapter['title'] ?? '',
-      content: chapter['content'] ?? '',
+      title: ch['title'] ?? '',
+      content: ch['content'] ?? '',
     );
-    await _checkCached(chapter['id']);
+    await _checkCached(ch['id']);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Chapter tersimpan untuk offline')),
