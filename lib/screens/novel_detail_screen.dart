@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../api_service.dart';
-import 'read_screen.dart';
+import 'reader_screen.dart';
 
 class NovelDetailScreen extends StatefulWidget {
   final String id;
@@ -86,7 +86,7 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
               title: Text(c['title'] ?? ''),
               trailing: c['is_locked'] == 1 ? const Icon(Icons.lock, color: Colors.orange) : const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => ReadScreen(chapterId: c['id'], novelTitle: novel!['title'] ?? '')
+                builder: (_) => ReaderScreen(novelId: novel!['id'], chapterId: c['id'], novelTitle: novel!['title'] ?? '')
               )),
             )),
         ],
