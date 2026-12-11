@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api_service.dart';
+import 'creator_screen.dart';
 import 'login_screen.dart';
 import 'history_screen.dart';
 import 'bookmark_screen.dart';
@@ -95,7 +96,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.grey.shade200)),
-      child: ListTile(
+      child: 
+              ListTile(
+                leading: const Icon(Icons.create, color: Color(0xFFFF5E3A)),
+                title: const Text('Creator Center', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: const Text('Tulis dan unggah novelmu'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreatorScreen())),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
         leading: Icon(icon, color: isRed ? Colors.red : const Color(0xFFFF5E3A)),
         title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: isRed ? Colors.red : Colors.black)),
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
