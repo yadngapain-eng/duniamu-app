@@ -25,7 +25,18 @@ class DuniamuApp extends StatelessWidget {
         primaryColor: const Color(0xFFFF5E3A),
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
         useMaterial3: true,
-        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
+        
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: const Color(0xFF1E1E1E),
+        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: Colors.redAccent, width: 1.5),
+        ),
+        elevation: 8,
+      ),
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFFF5E3A),
           primary: const Color(0xFFFF5E3A),

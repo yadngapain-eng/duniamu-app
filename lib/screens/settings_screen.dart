@@ -59,7 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await OfflineCacheService.clearAllCache();
       _loadSettings();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🧹 Jejak iblis (cache, backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3)) berhasil dibersihkan.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🧹 Jejak iblis (cache) berhasil dibersihkan.')));
     }
   }
 
@@ -176,7 +176,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: const Text('https://duniamu.my.id'),
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('🌐 Membuka portal dimensi lain...', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))),
+                      const SnackBar(content: Text('🌐 Membuka portal dimensi lain...')),
                     );
                   },
                 ),
