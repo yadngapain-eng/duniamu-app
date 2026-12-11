@@ -70,8 +70,7 @@ class _FloatingMiningWidgetState extends State<FloatingMiningWidget> with Single
             _startTimer(); // Reset timer ke 20 detik
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('🎉 Selamat! Anda mendapatkan $amount coin!'),
+            SnackBar(content: Text('🎉 Selamat! Anda mendapatkan $amount coin!', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3)),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
             ),
@@ -85,7 +84,7 @@ class _FloatingMiningWidgetState extends State<FloatingMiningWidget> with Single
       if (mounted && _isClaiming) {
         setState(() => _isClaiming = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('❌ Iklan gagal dimuat atau dilewati.')),
+          const SnackBar(content: Text('👻 Entitas menolak panggilanmu. Iklan gagal dimuat.', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))),
         );
       }
     });

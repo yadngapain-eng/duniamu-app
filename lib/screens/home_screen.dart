@@ -52,10 +52,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (res['ok'] == true) {
       final added = res['added']?.toString() ?? '0';
       final rp = ((int.tryParse(added) ?? 0) / 10).toStringAsFixed(1);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Check-in berhasil! +$added Koin (Rp $rp)')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🩸 Darah (Koin, backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3)) mengalir! +$added Koin (Rp $rp)'));
       loadData();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['error']?.toString() ?? 'Gagal Check-in')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 Kegelapan sudah menguncimu: ${res['error']?.toString(, backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3)) ?? 'Gagal Check-in'}')));
     }
   }
 

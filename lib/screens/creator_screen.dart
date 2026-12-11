@@ -15,7 +15,7 @@ class _CreatorScreenState extends State<CreatorScreen> {
 
   Future<void> _uploadNovel() async {
     if (_titleController.text.isEmpty || _contentController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Judul dan Isi Bab tidak boleh kosong!')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('👻 Entitas tidak bisa menulis tanpa Judul dan Isi Bab!', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))));
       return;
     }
     setState(() => _isLoading = true);
@@ -32,14 +32,14 @@ class _CreatorScreenState extends State<CreatorScreen> {
 
     if (data['ok'] == true) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Novel berhasil diunggah! Pembaca sekarang bisa membacanya.')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('📜 Kitab terkutuk berhasil disegel ke database!', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))));
         _titleController.clear();
         _synopsisController.clear();
         _contentController.clear();
       }
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Gagal: ${data['error']}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 Segel gagal: ${data['error']}', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))));
       }
     }
   }

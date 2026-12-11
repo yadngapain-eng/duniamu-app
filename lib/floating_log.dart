@@ -79,7 +79,7 @@ class _FloatingLogState extends State<FloatingLog> {
                           onTap: () {
                             Clipboard.setData(ClipboardData(text: logger.getAll()));
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('📋 Log berhasil dicopy!'), duration: Duration(seconds: 1)),
+                              const SnackBar(content: Text('📋 Log berhasil dicopy!', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3)), duration: Duration(seconds: 1)),
                             );
                           },
                           child: Container(

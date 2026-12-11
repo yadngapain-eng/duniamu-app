@@ -128,7 +128,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     await _checkCached(ch['id']);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Chapter tersimpan untuk offline')),
+      const SnackBar(content: Text('⚰️ Bab tersimpan di alam baka (offline, backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3)).')),
     );
   }
 
@@ -208,11 +208,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (mounted) {
       if (res['ok'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('❤️ Terima kasih! 5 Coin Anda telah dikirim ke Penulis.')),
+          const SnackBar(content: Text('🩸 Darah persembahan diterima! 5 Koin mengalir ke sang Penulis.', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('❌ Gagal: ${res['error']}')),
+          SnackBar(content: Text('💀 Gagal memanggil entitas: ${res['error']}', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))),
         );
       }
     }

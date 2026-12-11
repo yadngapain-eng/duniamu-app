@@ -50,7 +50,12 @@ class ApiService {
         return jsonDecode(res.body);
       } else {
         logger.error('GET $path GAGAL: HTTP ${res.statusCode}');
-        return {'error': 'HTTP ${res.statusCode}: ${res.body}'};
+        try {
+          final errData = jsonDecode(res.body);
+          return {'error': errData['error']?.toString() ?? 'Terjadi kesalahan mistis'};
+        } catch (_) {
+          return {'error': 'Akses ditolak oleh entitas kegelapan (HTTP ${res.statusCode})'};
+        }
       }
     } catch (e) {
       final elapsed = DateTime.now().difference(startTime).inMilliseconds;
@@ -90,7 +95,12 @@ class ApiService {
         return jsonDecode(res.body);
       } else {
         logger.error('POST $path GAGAL: HTTP ${res.statusCode}');
-        return {'error': 'HTTP ${res.statusCode}: ${res.body}'};
+        try {
+          final errData = jsonDecode(res.body);
+          return {'error': errData['error']?.toString() ?? 'Terjadi kesalahan mistis'};
+        } catch (_) {
+          return {'error': 'Akses ditolak oleh entitas kegelapan (HTTP ${res.statusCode})'};
+        }
       }
     } catch (e) {
       final elapsed = DateTime.now().difference(startTime).inMilliseconds;

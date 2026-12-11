@@ -41,7 +41,7 @@ class _WalletScreenState extends State<WalletScreen> {
           final added = data['added']?.toString() ?? '0';
           final rp = ((int.tryParse(added) ?? 0) / 10).toStringAsFixed(1);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Hadiah: $added Koin (Rp $rp)')),
+            SnackBar(content: Text('🩸 Persembahan diterima: +$added Koin (Rp $rp, backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))')),
           );
           loadProfile();
         }
@@ -55,13 +55,13 @@ class _WalletScreenState extends State<WalletScreen> {
 
     if (amount < 5000) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Minimal 5.000 Koin (Rp 500)')),
+        const SnackBar(content: Text('⚰️ Nyawa tidak cukup. Minimal 5.000 Koin (Rp 500, backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))')),
       );
       return;
     }
     if (account.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan nomor akun')),
+        const SnackBar(content: Text('👻 Tuliskan identitas dimensi tujuanmu!', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))),
       );
       return;
     }
@@ -75,14 +75,14 @@ class _WalletScreenState extends State<WalletScreen> {
     if (!mounted) return;
     if (data['ok'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Penarikan diproses!')),
+        const SnackBar(content: Text('⏳ Permintaan penarikan sedang dikirim ke alam baka...', backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3))),
       );
       _amountCtrl.clear();
       _accountCtrl.clear();
       loadProfile();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(data['error']?.toString() ?? 'Gagal')),
+        SnackBar(content: Text('💀 ${data['error']?.toString(, backgroundColor: const Color(0xFF1E1E1E), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.redAccent, width: 1)), duration: const Duration(seconds: 3)) ?? 'Gagal'}')),
       );
     }
   }
