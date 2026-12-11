@@ -82,6 +82,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tutup'))],
             ));
           }),
+          _buildMenuItem(Icons.create, 'Creator Center', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const CreatorScreen()));
+          }),
           _buildMenuItem(Icons.logout, 'Keluar Akun', () async {
             await ApiService.logout();
             loadProfile();
@@ -92,27 +95,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildMenuItem(IconData icon, String title, VoidCallback onTap, {bool isRed = false}) {
-    return 
-          Card(
-            elevation: 0,
-            color: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Colors.grey.shade200)),
-            child: ListTile(
-              leading: const Icon(Icons.create, color: Color(0xFFFF5E3A)),
-              title: const Text('Creator Center', style: TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: const Text('Tulis dan unggah novelmu'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CreatorScreen())),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
+    return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.grey.shade200)),
-      child: 
-              
-              ListTile(
+      child: ListTile(
         leading: Icon(icon, color: isRed ? Colors.red : const Color(0xFFFF5E3A)),
         title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: isRed ? Colors.red : Colors.black)),
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
