@@ -199,6 +199,25 @@ class _ReaderScreenState extends State<ReaderScreen> {
       child: Container(margin: const EdgeInsets.only(right: 12), width: 40, height: 40, decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: Colors.grey))),
     );
   }
+  Future<void> _supportAuthor() async {
+    final res = await ApiService.post('/user/support_author', {
+      'novel_id': widget.novelId,
+      'amount': 5, // Biaya 5 coin
+    });
+    
+    if (mounted) {
+      if (res['ok'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('❤️ Terima kasih! 5 Coin Anda telah dikirim ke Penulis.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('❌ Gagal: ${res['error']}')),
+        );
+      }
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +247,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
             tooltip: 'Mode Malam',
             onPressed: _toggleDarkMode,
           ),
-          IconButton(
+          
+        IconButton(
+          icon: const Icon(Icons.favorite, color: Colors.pink),
+          tooltip: 'Dukung Penulis (5 Coin)',
+          onPressed: _supportAuthor,
+        ),
+        IconButton(
             icon: Icon(isCached ? Icons.download_done : Icons.download, color: _textColor),
             tooltip: 'Download Offline',
             onPressed: _downloadChapter,

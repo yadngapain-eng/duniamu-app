@@ -8,57 +8,38 @@ class CreatorScreen extends StatefulWidget {
 }
 
 class _CreatorScreenState extends State<CreatorScreen> {
-  List<dynamic> novels = [];
-  bool isLoading = true;
+  final _titleController = TextEditingController();
+  final _synopsisController = TextEditingController();
+  final _contentController = TextEditingController();
+  bool _isLoading = false;
 
-  @override
-  void initState() {
-    super.initState();
-    loadNovels();
-  }
-
-  Future<void> loadNovels() async {
-    final data = await ApiService.get('/creator/novels');
-    if (mounted) {
-      setState(() {
-        novels = (data['ok'] == true) ? (data['novels'] ?? []) : [];
-        isLoading = false;
-      });
+  Future<void> _uploadNovel() async {
+    if (_titleController.text.isEmpty || _contentController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Judul dan Isi Bab tidak boleh kosong!')));
+      return;
     }
-  }
+    setState(() => _isLoading = true);
 
-  Future<void> buatNovel() async {
-    final titleCtrl = TextEditingController();
-    final synCtrl = TextEditingController();
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Buat Novel Baru'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Judul')),
-            TextField(controller: synCtrl, decoration: const InputDecoration(labelText: 'Sinopsis'), maxLines: 3),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Buat')),
-        ],
-      ),
-    );
-    if (result == true && titleCtrl.text.isNotEmpty) {
-      final data = await ApiService.post('/creator/novel', {
-        'title': titleCtrl.text,
-        'synopsis': synCtrl.text,
-        'category': 'Horor',
-      });
-      if (data['ok'] == true) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Novel dibuat!')));
-          loadNovels();
-        }
-      } else {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(data['error'] ?? 'Gagal')));
+    // Mengirim data ke endpoint /user/upload_novel (harus dibuat di Worker)
+    final data = await ApiService.post('/user/upload_novel', {
+      'title': _titleController.text,
+      'synopsis': _synopsisController.text,
+      'content': _contentController.text,
+      'category': 'Umum',
+    });
+
+    setState(() => _isLoading = false);
+
+    if (data['ok'] == true) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Novel berhasil diunggah! Pembaca sekarang bisa membacanya.')));
+        _titleController.clear();
+        _synopsisController.clear();
+        _contentController.clear();
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Gagal: ${data['error']}')));
       }
     }
   }
@@ -66,25 +47,52 @@ class _CreatorScreenState extends State<CreatorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ruang Kreator'), backgroundColor: Colors.white, elevation: 0),
-      floatingActionButton: FloatingActionButton(onPressed: buatNovel, backgroundColor: const Color(0xFFFF5E3A), child: const Icon(Icons.add, color: Colors.white)),
-      body: isLoading ? const Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A)))
-        : novels.isEmpty ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Belum punya novel. Klik + untuk buat!')))
-        : ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: novels.length,
-            itemBuilder: (_, i) {
-              final n = novels[i];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  title: Text(n['title'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('Kategori: ${n['category'] ?? '-'}'),
-                  trailing: const Icon(Icons.chevron_right),
+      appBar: AppBar(
+        title: const Text('Dashboard Kreator'),
+        backgroundColor: const Color(0xFFFF5E3A),
+        foregroundColor: Colors.white,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Tulis Novel Baru', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _titleController,
+              decoration: const InputDecoration(labelText: 'Judul Novel', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _synopsisController,
+              decoration: const InputDecoration(labelText: 'Sinopsis (Opsional)', border: OutlineInputBorder()),
+              maxLines: 3,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _contentController,
+              decoration: const InputDecoration(labelText: 'Isi Bab 1', border: OutlineInputBorder()),
+              maxLines: 10,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _isLoading ? null : _uploadNovel,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF5E3A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.all(16),
                 ),
-              );
-            },
-          ),
+                child: _isLoading 
+                  ? const CircularProgressIndicator(color: Colors.white) 
+                  : const Text('Unggah Novel', style: TextStyle(fontSize: 16)),
+              ),
+            )
+          ],
+        ),
+      ),
     );
   }
 }
