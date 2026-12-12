@@ -13,13 +13,17 @@ class NovelDetailScreen extends StatefulWidget {
 class _NovelDetailScreenState extends State<NovelDetailScreen> {
   Map<String, dynamic>? novel;
   List<dynamic> chapters = [];
+  List<dynamic> comments = [];
   bool isLoading = true;
   String? error;
+  int _userRating = 0;
+  final _commentCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     loadDetail();
+    loadComments();
   }
 
   Future<void> loadDetail() async {
@@ -38,6 +42,38 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
     }
   }
 
+  Future<void> loadComments() async {
+    final data = await ApiService.get('/novels/${widget.id}/comments');
+    if (mounted) {
+      setState(() {
+        comments = data['ok'] == true ? (data['comments'] ?? []) : [];
+      });
+    }
+  }
+
+  Future<void> submitRating(int rating) async {
+    setState(() => _userRating = rating);
+    final res = await ApiService.post('/rate', {'novel_id': widget.id, 'rating': rating});
+    if (mounted) {
+      if (res['ok'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('⭐ Rating berhasil disimpan!')));
+        loadDetail(); // Refresh avg rating
+      }
+    }
+  }
+
+  Future<void> submitComment() async {
+    if (_commentCtrl.text.isEmpty) return;
+    final res = await ApiService.post('/novels/${widget.id}/comments', {'content': _commentCtrl.text});
+    if (mounted) {
+      if (res['ok'] == true) {
+        _commentCtrl.clear();
+        loadComments();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('💬 Komentar terkirim!')));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFFFF5E3A))));
@@ -52,6 +88,7 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // --- HEADER NOVEL ---
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -68,10 +105,31 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
                     const SizedBox(height: 4),
                     Text(novel!['author'] ?? '', style: const TextStyle(color: Colors.grey)),
                     const SizedBox(height: 4),
-                    Chip(label: Text(novel!['category'] ?? 'Horor')),
+                    Row(
+                      children: [
+                        Chip(label: Text(novel!['category'] ?? 'Horor')),
+                        const SizedBox(width: 8),
+                        Chip(
+                          label: Text(novel!['status'] ?? 'Ongoing', style: const TextStyle(fontSize: 10)), 
+                          backgroundColor: novel!['status'] == 'Completed' ? Colors.green[100] : Colors.orange[100]
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // --- RATING BINTANG ---
+          Row(
+            children: [
+              const Text('Rating: ', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('${novel!['rating'] ?? 0.0} ', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+              ...List.generate(5, (i) => IconButton(
+                icon: Icon(i < _userRating ? Icons.star : Icons.star_border, color: Colors.amber),
+                onPressed: () => submitRating(i + 1),
+              )),
             ],
           ),
           const SizedBox(height: 16),
@@ -89,6 +147,34 @@ class _NovelDetailScreenState extends State<NovelDetailScreen> {
                 builder: (_) => ReaderScreen(novelId: novel!['id'], chapterId: c['id'], novelTitle: novel!['title'] ?? '')
               )),
             )),
+          
+          const Divider(height: 40),
+          
+          // --- KOMENTAR ---
+          const Text('Komentar', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _commentCtrl,
+                  decoration: const InputDecoration(hintText: 'Tulis komentar...', border: OutlineInputBorder()),
+                ),
+              ),
+              IconButton(icon: const Icon(Icons.send, color: Color(0xFFFF5E3A)), onPressed: submitComment),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (comments.isEmpty)
+            const Text('Belum ada komentar.', style: TextStyle(color: Colors.grey))
+          else
+            ...comments.map((c) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(child: Text(c['user_name']?[0].toUpperCase() ?? '?')),
+              title: Text(c['user_name'] ?? 'User', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(c['content'] ?? ''),
+            )),
+          const SizedBox(height: 40),
         ],
       ),
     );
