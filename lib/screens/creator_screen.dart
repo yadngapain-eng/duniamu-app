@@ -14,6 +14,7 @@ class _CreatorScreenState extends State<CreatorScreen> {
   List<dynamic> _published = [];
   Map<String, dynamic>? _stats;
   bool _isLoading = true;
+  String _penName = 'Creator';
 
   @override
   void initState() {
@@ -22,7 +23,46 @@ class _CreatorScreenState extends State<CreatorScreen> {
   }
 
   Future<void> _loadAllData() async {
+    final prefs = await SharedPreferences.getInstance();
+    _penName = prefs.getString('creator_pen_name') ?? 'Creator';
     await Future.wait([_loadDrafts(), _loadPublishedNovels(), _loadStats()]);
+  }
+
+  Future<void> _editPenName() async {
+    final ctrl = TextEditingController(text: _penName);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A1A),
+        title: const Text('Ubah Nama Pena', style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: ctrl,
+          style: const TextStyle(color: Colors.white),
+          decoration: const InputDecoration(
+            hintText: 'Masukkan Nama Pena Anda...',
+            hintStyle: TextStyle(color: Colors.grey),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE53935)),
+            onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+            child: const Text('Simpan', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null && result.isNotEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('creator_pen_name', result);
+      
+      // Sinkronisasi ke server (opsional, tidak menghalangi UI)
+      ApiService.post('/user/update_pen_name', {'pen_name': result});
+      
+      setState(() => _penName = result);
+    }
   }
 
   Future<void> _loadDrafts() async {
@@ -65,9 +105,18 @@ class _CreatorScreenState extends State<CreatorScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFF0F0F0F),
         appBar: AppBar(
-          title: const Text('Creator Studio', style: TextStyle(fontWeight: FontWeight.bold)),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Creator Studio', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              Text('✍️ $_penName', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ],
+          ),
           backgroundColor: const Color(0xFF121212),
           foregroundColor: Colors.white,
+          actions: [
+            IconButton(icon: const Icon(Icons.edit, color: Colors.amber), onPressed: _editPenName, tooltip: 'Ubah Nama Pena'),
+          ],
           bottom: const TabBar(
             indicatorColor: Color(0xFFE53935),
             labelColor: Color(0xFFE53935),
@@ -85,7 +134,7 @@ class _CreatorScreenState extends State<CreatorScreen> {
               ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => const NovelEditorScreen()));
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => NovelEditorScreen(penName: _penName)));
             _loadAllData();
           },
           backgroundColor: const Color(0xFFE53935),
@@ -143,7 +192,7 @@ class _CreatorScreenState extends State<CreatorScreen> {
                 child: Image.network(d['cover'] ?? '', width: 50, height: 70, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: Colors.grey[800], width: 50, height: 70)),
               ),
               title: Text(d['title'] ?? '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              subtitle: Text(d['status'] ?? 'Ongoing', style: const TextStyle(color: Colors.amber)),
+              subtitle: Text(d['author'] ?? _penName, style: const TextStyle(color: Colors.amber, fontSize: 12)),
               trailing: const Icon(Icons.chevron_right, color: Color(0xFFE53935)),
               onTap: () async {
                 await Navigator.push(context, MaterialPageRoute(builder: (_) => PublishedNovelScreen(novelId: d['id'])));
@@ -175,7 +224,7 @@ class _CreatorScreenState extends State<CreatorScreen> {
             ],
           ),
           onTap: () async {
-            await Navigator.push(context, MaterialPageRoute(builder: (_) => NovelEditorScreen(index: i, initialData: _drafts[i])));
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => NovelEditorScreen(index: i, initialData: _drafts[i], penName: _penName)));
             _loadAllData();
           },
         ),
@@ -277,7 +326,8 @@ class _PublishedNovelScreenState extends State<PublishedNovelScreen> {
 class NovelEditorScreen extends StatefulWidget {
   final int? index;
   final Map<String, dynamic>? initialData;
-  const NovelEditorScreen({super.key, this.index, this.initialData});
+  final String penName;
+  const NovelEditorScreen({super.key, this.index, this.initialData, required this.penName});
   @override
   State<NovelEditorScreen> createState() => _NovelEditorScreenState();
 }
@@ -331,6 +381,7 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
       'synopsis': _synopsisCtrl.text,
       'category': _category,
       'content': _chapters.first['content'] ?? '', 
+      'author': widget.penName, // Kirim Nama Pena ke server
     });
 
     setState(() => _isPublishing = false);
