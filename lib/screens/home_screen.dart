@@ -42,7 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() { errorMsg = 'Koneksi terputus'; isLoading = false; });
+      setState(() { errorMsg = 'Portal terputus... Kabut gaib menghalangi pandanganmu. Pastikan kau memiliki koneksi internet, atau arsip terkutuk ini akan terkunci selamanya.'; isLoading = false; });
     }
   }
 
@@ -122,9 +122,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Baca Novel,\nDapat Saldo Nyata!', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, height: 1.3)),
+                      Text('Baca Kisah Terkutuk,\nPanen Saldo Nyata!', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, height: 1.3)),
                       SizedBox(height: 8),
-                      Text('Kumpulkan koin dan tarik ke DANA/OVO.\n10 Koin = Rp 1', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      Text('Tukarkan koin darahmu ke DANA/OVO.\n10 Koin = Rp 1', style: TextStyle(color: Colors.white70, fontSize: 13)),
                     ],
                   ),
                 ),
@@ -180,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 16),
                         Text(errorMsg!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
                         const SizedBox(height: 16),
-                        ElevatedButton(onPressed: loadData, child: const Text('Coba Lagi')),
+                        ElevatedButton(onPressed: loadData, child: const Text('Buka Portal')),
                       ],
                     ),
                   )
