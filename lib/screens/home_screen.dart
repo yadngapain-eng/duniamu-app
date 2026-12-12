@@ -36,13 +36,14 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       } else {
         setState(() {
-          errorMsg = resNovels['error']?.toString() ?? 'Gagal memuat data';
+          // Error dari ApiService sudah berupa pesan horor
+          errorMsg = resNovels['error']?.toString() ?? 'Portal menuju Duniamu tertutup oleh kabut gaib.';
           isLoading = false;
         });
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() { errorMsg = 'Portal terputus... Kabut gaib menghalangi pandanganmu. Pastikan kau memiliki koneksi internet, atau arsip terkutuk ini akan terkunci selamanya.'; isLoading = false; });
+      setState(() { errorMsg = 'Sinyal terputus... Kabut gaib menghalangi pandanganmu. Pastikan kau terhubung ke internet, atau arsip terkutuk ini akan tetap terkunci.'; isLoading = false; });
     }
   }
 
@@ -55,19 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🩸 Darah mengalir! +$added Koin (Rp $rp)')));
       loadData();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 Kegelapan sudah menguncimu: ${res['error']?.toString() ?? 'Gagal Check-in'}')));
-    }
-  }
-
-  /// Format Rupiah dari koin (10 koin = Rp 1)
-  String _formatRupiah(int coin) {
-    final rp = coin / 10;
-    if (rp >= 1000) {
-      return 'Rp ${rp.toStringAsFixed(0)}';
-    } else if (rp >= 1) {
-      return 'Rp ${rp.toStringAsFixed(1)}';
-    } else {
-      return 'Rp ${rp.toStringAsFixed(2)}';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 ${res['error']?.toString() ?? 'Kegelapan sudah menguncimu'}')));
     }
   }
 
@@ -95,36 +84,26 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             const Icon(Icons.monetization_on, color: Colors.amber, size: 18),
                             const SizedBox(width: 4),
-                            Text(
-                              '${user!['coin'] ?? 0} Koin',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                            ),
+                            Text('${user!['coin'] ?? 0} Koin', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                           ],
                         ),
                       )
                   ],
                 ),
-                const SizedBox(height: 4),
-                if (user != null)
-                  Text(
-                    '≈ ${_formatRupiah(user!['coin'] as int? ?? 0)}',
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
                 const SizedBox(height: 16),
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFFF5E3A), Color(0xFFFF8A65)]),
+                    gradient: const LinearGradient(colors: [Color(0xFF8B0000), Color(0xFF1A1A1A)]),
                     borderRadius: BorderRadius.circular(24),
-                    boxShadow: [BoxShadow(color: const Color(0xFFFF5E3A).withOpacity(0.4), blurRadius: 15, offset: const Offset(0, 8))],
                   ),
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Baca Kisah Terkutuk,\nPanen Saldo Nyata!', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, height: 1.3)),
+                      Text('Baca Kisah Terkutuk,\nPetik Koin Darah!', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold, height: 1.3)),
                       SizedBox(height: 8),
-                      Text('Tukarkan koin darahmu ke DANA/OVO.\n10 Koin = Rp 1', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      Text('Kumpulkan koin dan tarik ke DANA/OVO.\n10 Koin = Rp 1', style: TextStyle(color: Colors.white70, fontSize: 13)),
                     ],
                   ),
                 ),
@@ -135,28 +114,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: const Color(0xFF1E1E1E),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFFF5E3A), width: 2),
+                        border: Border.all(color: const Color(0xFFE53935), width: 1.5),
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.calendar_today, color: Color(0xFFFF5E3A)),
+                          Icon(Icons.calendar_today, color: Color(0xFFE53935)),
                           SizedBox(width: 12),
-                          Expanded(child: Text('Klaim Koin Harian', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                          Expanded(child: Text('Klaim Koin Harian', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white))),
                           Icon(Icons.chevron_right, color: Colors.grey),
                         ],
                       ),
                     ),
                   ),
                 const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Populer Hari Ini', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    Text('${novels.length} novel', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                  ],
-                ),
+                const Text('Kutukan Terpopuler', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 if (isLoading)
                   GridView.builder(
@@ -165,8 +138,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.65, crossAxisSpacing: 16, mainAxisSpacing: 16),
                     itemCount: 4,
                     itemBuilder: (_, __) => Shimmer.fromColors(
-                      baseColor: Colors.grey[300]!,
-                      highlightColor: Colors.grey[100]!,
+                      baseColor: Colors.grey[800]!,
+                      highlightColor: Colors.grey[700]!,
                       child: Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16))),
                     ),
                   )
@@ -176,11 +149,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     alignment: Alignment.center,
                     child: Column(
                       children: [
-                        const Icon(Icons.wifi_off, size: 64, color: Colors.grey),
+                        const Icon(Icons.signal_wifi_connected_no_internet_4, size: 72, color: Colors.redAccent),
                         const SizedBox(height: 16),
-                        Text(errorMsg!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
-                        const SizedBox(height: 16),
-                        ElevatedButton(onPressed: loadData, child: const Text('Buka Portal')),
+                        Text(
+                          errorMsg!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.redAccent, fontSize: 14, fontStyle: FontStyle.italic, height: 1.5),
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton(
+                          onPressed: loadData,
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE53935), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                          child: const Text('Buka Portal Kembali', style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
                       ],
                     ),
                   )
