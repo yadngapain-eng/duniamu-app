@@ -88,7 +88,6 @@ class _CreatorScreenState extends State<CreatorScreen> {
           Icon(Icons.menu_book, size: 80, color: Colors.grey),
           SizedBox(height: 16),
           Text('Belum ada karya yang terbit.', style: TextStyle(color: Colors.grey)),
-          Text('(API Backend belum mendukung list novel user)', style: TextStyle(color: Colors.grey, fontSize: 10)),
         ],
       ),
     );
@@ -201,7 +200,7 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
     await prefs.setStringList('creator_drafts', drafts.map((e) => jsonEncode(e)).toList());
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('💾 Draft berhasil disimpan!')));
-      Navigator.pop(context);
+      // Jangan pop context agar user bisa lanjut edit
     }
   }
 
@@ -213,7 +212,7 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
 
     setState(() => _isPublishing = true);
     
-    // Mengambil bab pertama sebagai representasi upload ke API lama
+    // API saat ini hanya menerima 1 konten bab pertama
     final firstChapterContent = _chapters.first['content'] ?? '';
 
     final res = await ApiService.post('/user/upload_novel', {
@@ -234,7 +233,7 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
         await prefs.setStringList('creator_drafts', drafts.map((e) => jsonEncode(e)).toList());
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🩸 Novel berhasil diterbitkan ke alam baka!')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🩸 Novel berhasil diterbitkan!')));
         Navigator.pop(context);
       }
     } else {
@@ -288,7 +287,7 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
                 filled: true,
                 fillColor: const Color(0xFF1A1A1A),
               ),
-              items: ['Horor', 'Thriller', 'Misteri', 'Romance', 'Fantasi'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+              items: ['Horor', 'Thriller', 'Misteri', 'Fantasi', 'Romance'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (v) => setState(() => _category = v!),
             ),
             const SizedBox(height: 16),
@@ -312,8 +311,17 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
                 const Text('Daftar Bab', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                 TextButton.icon(
                   onPressed: () async {
-                    await Navigator.push(context, MaterialPageRoute(builder: (_) => const ChapterEditorScreen()));
-                    // Callback tidak perlu, karena state dikelola di parent (untuk simplifikasi)
+                    // Mengambil data dari ChapterEditorScreen
+                    final newChapter = await Navigator.push<Map<String, dynamic>>(
+                      context, 
+                      MaterialPageRoute(builder: (_) => const ChapterEditorScreen())
+                    );
+                    // Jika data tidak null (user klik SIMPAN), tambahkan ke list
+                    if (newChapter != null) {
+                      setState(() {
+                        _chapters.add(newChapter);
+                      });
+                    }
                   },
                   icon: const Icon(Icons.add, color: Color(0xFFE53935)),
                   label: const Text('Tambah Bab', style: TextStyle(color: Color(0xFFE53935))),
@@ -343,6 +351,21 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
                           icon: const Icon(Icons.delete, color: Colors.red),
                           onPressed: () => setState(() => _chapters.removeAt(i)),
                         ),
+                        // Fitur Edit Bab: Buka editor dengan data yang sudah ada
+                        onTap: () async {
+                          final updatedChapter = await Navigator.push<Map<String, dynamic>>(
+                            context,
+                            MaterialPageRoute(builder: (_) => ChapterEditorScreen(
+                              initialTitle: _chapters[i]['title'],
+                              initialContent: _chapters[i]['content'],
+                            ))
+                          );
+                          if (updatedChapter != null) {
+                            setState(() {
+                              _chapters[i] = updatedChapter;
+                            });
+                          }
+                        },
                       );
                     },
                   ),
@@ -371,14 +394,25 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
 // 3. HALAMAN EDIT BAB (CHAPTER EDITOR)
 // ==========================================
 class ChapterEditorScreen extends StatefulWidget {
-  const ChapterEditorScreen({super.key});
+  final String? initialTitle;
+  final String? initialContent;
+
+  const ChapterEditorScreen({super.key, this.initialTitle, this.initialContent});
+
   @override
   State<ChapterEditorScreen> createState() => _ChapterEditorScreenState();
 }
 
 class _ChapterEditorScreenState extends State<ChapterEditorScreen> {
-  final _titleCtrl = TextEditingController();
-  final _contentCtrl = TextEditingController();
+  late TextEditingController _titleCtrl;
+  late TextEditingController _contentCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.initialTitle ?? '');
+    _contentCtrl = TextEditingController(text: widget.initialContent ?? '');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -395,10 +429,11 @@ class _ChapterEditorScreenState extends State<ChapterEditorScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('⚠️ Isi judul dan konten bab!')));
                 return;
               }
-              // Karena kita belum punya state management kompleks, kita kembalikan data via Navigator.pop
-              // TAPI untuk simplifikasi kode ini, kita batasi fitur tambah bab via UI ini.
-              // User bisa menambahkan bab baru via screen Editor Novel.
-              Navigator.pop(context);
+              // Kirim balik data ke halaman sebelumnya
+              Navigator.pop(context, {
+                'title': _titleCtrl.text,
+                'content': _contentCtrl.text,
+              });
             },
             child: const Text('SIMPAN', style: TextStyle(color: Color(0xFFE53935), fontWeight: FontWeight.bold)),
           )
