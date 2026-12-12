@@ -73,7 +73,12 @@ class ApiService {
         try {
           final errData = jsonDecode(res.body);
           // Gunakan pesan dari server jika ada, jika tidak gunakan pesan horor
-          return {'error': errData['error']?.toString() ?? _getHorrorError('HTTP ${res.statusCode}')};
+          String errMsg = errData['error']?.toString() ?? '';
+          // Sembunyikan error database mentah
+          if (errMsg.contains('D1_ERROR') || errMsg.contains('SQLITE')) {
+            return {'error': 'Altar database sedang retak. Entitas kegelapan gagal membaca arsip.'};
+          }
+          return {'error': errMsg.isNotEmpty ? errMsg : _getHorrorError('HTTP ${res.statusCode}')};
         } catch (_) {
           return {'error': _getHorrorError('HTTP ${res.statusCode}')};
         }
@@ -115,7 +120,12 @@ class ApiService {
         logger.error('POST $path GAGAL: HTTP ${res.statusCode}');
         try {
           final errData = jsonDecode(res.body);
-          return {'error': errData['error']?.toString() ?? _getHorrorError('HTTP ${res.statusCode}')};
+          String errMsg = errData['error']?.toString() ?? '';
+          // Sembunyikan error database mentah
+          if (errMsg.contains('D1_ERROR') || errMsg.contains('SQLITE')) {
+            return {'error': 'Altar database sedang retak. Entitas kegelapan gagal membaca arsip.'};
+          }
+          return {'error': errMsg.isNotEmpty ? errMsg : _getHorrorError('HTTP ${res.statusCode}')};
         } catch (_) {
           return {'error': _getHorrorError('HTTP ${res.statusCode}')};
         }
