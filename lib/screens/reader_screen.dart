@@ -22,30 +22,48 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Color _bgColor = Colors.white;
   Color _textColor = Colors.black;
 
+  // TTS Variables
   final FlutterTts _flutterTts = FlutterTts();
   bool _isSpeaking = false;
   bool _isTtsReady = false;
+  String _ttsStatusMessage = 'Mendeteksi mesin suara...';
 
   @override
   void initState() {
     super.initState();
     _initSettings();
     _loadChapter();
-    _initTts();
+    _initSmartTts();
   }
 
-  Future<void> _initTts() async {
+  Future<void> _initSmartTts() async {
     try {
+      // 1. Dapatkan daftar engine TTS yang tersedia (biasanya Google TTS)
+      var engines = await _flutterTts.getEngines;
+      if (engines.isNotEmpty) {
+        // Gunakan Google TTS jika tersedia
+        if (engines.contains("com.google.android.tts")) {
+          await _flutterTts.setEngine("com.google.android.tts");
+        }
+      }
+
+      // 2. Cek ketersediaan bahasa Indonesia
       var isAvailable = await _flutterTts.isLanguageAvailable("id-ID");
+      
       if (isAvailable == true) {
         await _flutterTts.setLanguage("id-ID");
+        _ttsStatusMessage = 'Siap membacakan.';
       } else {
-        await _flutterTts.setLanguage("en-US"); // Fallback
+        // Fallback jika bahasa Indonesia tidak ada
+        await _flutterTts.setLanguage("en-US");
+        _ttsStatusMessage = 'Bahasa Indonesia tidak ditemukan. Menggunakan bahasa default.';
+        if (mounted) _showTtsDownloadDialog();
       }
-      await _flutterTts.setSpeechRate(0.45); // Sedikit lebih lambat untuk horor
+
+      await _flutterTts.setSpeechRate(0.45);
       await _flutterTts.setVolume(1.0);
       await _flutterTts.setPitch(1.0);
-      
+
       _flutterTts.setCompletionHandler(() {
         if (mounted) setState(() => _isSpeaking = false);
       });
@@ -54,15 +72,55 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (mounted) {
           setState(() => _isSpeaking = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('❌ Gagal memutar suara. Pastikan Google Text-to-Speech aktif di HP Anda.'))
+            const SnackBar(content: Text('❌ Gagal memutar suara.'))
           );
         }
       });
 
       _isTtsReady = true;
+      if (mounted) setState(() {});
     } catch (e) {
       debugPrint("TTS Init Error: $e");
+      _ttsStatusMessage = 'Gagal inisialisasi TTS.';
     }
+  }
+
+  // Dialog Notifikasi untuk "Mengunduh" bahasa
+  void _showTtsDownloadDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.downloading, color: Color(0xFFE53935)),
+            SizedBox(width: 8),
+            Text('Unduh Suara'),
+          ],
+        ),
+        content: const Text(
+          'Mesin suara Bahasa Indonesia belum terinstal di perangkat Anda. '
+          'Aplikasi akan mengarahkan Anda ke Pengaturan Suara HP untuk mengunduhnya. '
+          'Setelah terunduh, fitur suara akan otomatis aktif.'
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Nanti', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE53935)),
+            onPressed: () {
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Buka Pengaturan > Bahasa & Input > Output Teks-ke-Ucapan > Unduh Bahasa Indonesia.'))
+              );
+            },
+            child: const Text('Mengerti', style: TextStyle(color: Colors.white)),
+          )
+        ],
+      ),
+    );
   }
 
   Future<void> _initSettings() async {
@@ -109,6 +167,43 @@ class _ReaderScreenState extends State<ReaderScreen> {
       String text = "${chapter!['title']}. ${chapter!['content']}";
       await _flutterTts.speak(text);
       setState(() => _isSpeaking = true);
+    }
+  }
+
+  // === FITUR GIFT CREATOR (DIPULIHKAN) ===
+  Future<void> _supportAuthor() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Dukung Penulis'),
+        content: const Text('Kirim 5 Koin sebagai apresiasi untuk penulis?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE53935)),
+            child: const Text('Kirim', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    final res = await ApiService.post('/user/support_author', {
+      'novel_id': widget.novelId,
+      'amount': 5,
+    });
+
+    if (!mounted) return;
+    if (res['ok'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('🩸 Darah persembahan diterima! 5 Koin mengalir ke sang Penulis.')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('💀 ${res['error']}')),
+      );
     }
   }
 
@@ -178,11 +273,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
         iconTheme: IconThemeData(color: _textColor),
         elevation: 0,
         actions: [
+          // TOMBOL GIFT CREATOR
+          IconButton(
+            icon: const Icon(Icons.favorite, color: Colors.pink, size: 24),
+            tooltip: 'Dukung Penulis (5 Coin)',
+            onPressed: _supportAuthor,
+          ),
+          // TOMBOL TTS
           IconButton(
             icon: Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, 
               color: _isTtsReady ? const Color(0xFFE53935) : Colors.grey, size: 28),
             onPressed: _isTtsReady ? _toggleTts : null,
+            tooltip: _isTtsReady ? 'Bacakan' : _ttsStatusMessage,
           ),
+          // TOMBOL PENGATURAN
           IconButton(icon: Icon(Icons.settings, color: _textColor), onPressed: _showSettings),
         ],
       ),
