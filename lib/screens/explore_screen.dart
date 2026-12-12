@@ -57,9 +57,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           onChanged: (_) => filterData(),
         ),
-        backgroundColor: const Color(0xFF121212),
+        backgroundColor: Colors.white,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: Column(
         children: [
@@ -79,10 +78,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       setState(() => selectedCategory = cat);
                       filterData();
                     },
-                    selectedColor: const Color(0xFFE53935),
-                    labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.white70, fontWeight: FontWeight.bold),
-                    backgroundColor: const Color(0xFF1E1E1E),
-                    side: const BorderSide(color: Color(0xFF333333)),
+                    selectedColor: const Color(0xFFFF5E3A),
+                    labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontWeight: FontWeight.bold),
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: Colors.grey.shade300),
                   ),
                 );
               }).toList(),
