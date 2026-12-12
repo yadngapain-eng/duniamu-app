@@ -21,6 +21,29 @@ class ApiService {
     await p.clear();
   }
 
+  // --- PESAN ERROR HOROR ---
+  static String _getHorrorError(String? technicalError) {
+    if (technicalError == null) return 'Portal menuju Duniamu tertutup oleh kabut gaib.';
+    
+    final err = technicalError.toLowerCase();
+    if (err.contains('socketexception') || err.contains('connection') || err.contains('timeout')) {
+      return 'Sinyal terputus... Kabut gaib menghalangi pandanganmu. Pastikan kau terhubung ke internet, atau arsip terkutuk ini akan tetap terkunci.';
+    }
+    if (err.contains('401') || err.contains('unauthorized')) {
+      return 'Identitasmu tidak dikenali oleh entitas penjaga gerbang. Silakan ritual login kembali.';
+    }
+    if (err.contains('404')) {
+      return 'Arsip yang kau cari telah lenyap ditelan dimensi lain.';
+    }
+    if (err.contains('500') || err.contains('server')) {
+      return 'Altar server sedang retak. Para entitas kegelapan sedang bergejolak. Coba lagi nanti.';
+    }
+    if (err.contains('saldo') || err.contains('coin')) {
+      return 'Darahmu (koin) tidak cukup untuk membayar upeti kepada entitas.';
+    }
+    return 'Akses ditolak oleh entitas kegelapan. (Kode: ${technicalError.length > 30 ? technicalError.substring(0, 30) : technicalError}...)';
+  }
+
   static Future<Map<String, dynamic>> get(String path) async {
     final logger = DebugLogger();
     final userId = await getUserId();
@@ -41,9 +64,6 @@ class ApiService {
 
       final elapsed = DateTime.now().difference(startTime).inMilliseconds;
       logger.response('HTTP ${res.statusCode} (${elapsed}ms)');
-      
-      final bodyPreview = res.body.length > 300 ? res.body.substring(0, 300) + '...' : res.body;
-      logger.response('Body: $bodyPreview');
 
       if (res.statusCode >= 200 && res.statusCode < 300) {
         logger.success('GET $path OK');
@@ -52,15 +72,16 @@ class ApiService {
         logger.error('GET $path GAGAL: HTTP ${res.statusCode}');
         try {
           final errData = jsonDecode(res.body);
-          return {'error': errData['error']?.toString() ?? 'Terjadi kesalahan mistis'};
+          // Gunakan pesan dari server jika ada, jika tidak gunakan pesan horor
+          return {'error': errData['error']?.toString() ?? _getHorrorError('HTTP ${res.statusCode}')};
         } catch (_) {
-          return {'error': 'Akses ditolak oleh entitas kegelapan (HTTP ${res.statusCode})'};
+          return {'error': _getHorrorError('HTTP ${res.statusCode}')};
         }
       }
     } catch (e) {
       final elapsed = DateTime.now().difference(startTime).inMilliseconds;
       logger.error('GET $path FAILED (${elapsed}ms): $e');
-      return {'error': e.toString()};
+      return {'error': _getHorrorError(e.toString())};
     }
   }
 
@@ -86,9 +107,6 @@ class ApiService {
 
       final elapsed = DateTime.now().difference(startTime).inMilliseconds;
       logger.response('HTTP ${res.statusCode} (${elapsed}ms)');
-      
-      final bodyPreview = res.body.length > 300 ? res.body.substring(0, 300) + '...' : res.body;
-      logger.response('Body: $bodyPreview');
 
       if (res.statusCode >= 200 && res.statusCode < 300) {
         logger.success('POST $path OK');
@@ -97,15 +115,15 @@ class ApiService {
         logger.error('POST $path GAGAL: HTTP ${res.statusCode}');
         try {
           final errData = jsonDecode(res.body);
-          return {'error': errData['error']?.toString() ?? 'Terjadi kesalahan mistis'};
+          return {'error': errData['error']?.toString() ?? _getHorrorError('HTTP ${res.statusCode}')};
         } catch (_) {
-          return {'error': 'Akses ditolak oleh entitas kegelapan (HTTP ${res.statusCode})'};
+          return {'error': _getHorrorError('HTTP ${res.statusCode}')};
         }
       }
     } catch (e) {
       final elapsed = DateTime.now().difference(startTime).inMilliseconds;
       logger.error('POST $path FAILED (${elapsed}ms): $e');
-      return {'error': e.toString()};
+      return {'error': _getHorrorError(e.toString())};
     }
   }
 }
