@@ -52,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (res['ok'] == true) {
       final added = res['added']?.toString() ?? '0';
       final rp = ((int.tryParse(added) ?? 0) / 10).toStringAsFixed(1);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🩸 Darah mengalir! +$added Koin (Rp $rp)'));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🩸 Darah mengalir! +$added Koin (Rp $rp)')));
       loadData();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 Kegelapan sudah menguncimu: ${res['error']?.toString() ?? 'Gagal Check-in'}')));
