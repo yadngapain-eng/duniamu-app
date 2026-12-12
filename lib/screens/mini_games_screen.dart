@@ -82,8 +82,9 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   late final WebViewController _controller;
   bool _isLoading = true;
   bool _isDownloading = false;
-  bool _isOffline = false;
+  bool _isFromCache = false;
   bool _showGamepad = true;
+  String _statusMessage = 'Menyiapkan game...';
 
   @override
   void initState() {
@@ -95,6 +96,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         NavigationDelegate(
           onPageFinished: (String url) {
             if (mounted) setState(() => _isLoading = false);
+            // Paksa fokus ke canvas setelah halaman dimuat
             _controller.runJavaScript('''
               setTimeout(function() {
                 var canvas = document.querySelector('canvas');
@@ -108,48 +110,102 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
           },
         ),
       );
-    _loadGame();
+    _initGame();
   }
 
-  Future<void> _loadGame() async {
+  // ==========================================
+  // FLOW BARU: Cek Cache → Download Otomatis → Load Lokal
+  // ==========================================
+  Future<void> _initGame() async {
     final gameId = widget.game['id'];
     final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/game_$gameId.html');
+    
+    // Buat folder khusus untuk game (agar bisa simpan aset jika ada)
+    final gameDir = Directory('${dir.path}/games/$gameId');
+    if (!await gameDir.exists()) {
+      await gameDir.create(recursive: true);
+    }
+    
+    final htmlFile = File('${gameDir.path}/index.html');
 
-    if (await file.exists()) {
-      final html = await file.readAsString();
-      _controller.loadHtmlString(html);
-      if (mounted) setState(() => _isOffline = true);
+    // Cek apakah file sudah ada di HP
+    if (await htmlFile.exists()) {
+      print("Game ditemukan di cache lokal. Memuat dari HP...");
+      if (mounted) {
+        setState(() {
+          _statusMessage = 'Memuat dari penyimpanan HP...';
+          _isFromCache = true;
+        });
+      }
+      // Load dari file lokal (internet tetap aktif untuk CDN)
+      await _controller.loadFile(htmlFile.path);
     } else {
-      _controller.loadRequest(Uri.parse(widget.game['url']));
-      if (mounted) setState(() => _isOffline = false);
+      // Belum ada, download otomatis
+      print("Game belum ada di HP. Mengunduh dari server...");
+      await _downloadAndLoad(htmlFile);
     }
   }
 
-  Future<void> _downloadGame() async {
-    setState(() => _isDownloading = true);
+  Future<void> _downloadAndLoad(File htmlFile) async {
+    if (mounted) {
+      setState(() {
+        _isDownloading = true;
+        _statusMessage = 'Mengunduh game ke HP (hanya sekali)...';
+      });
+    }
+
     try {
       final res = await http.get(Uri.parse(widget.game['url']));
+      
       if (res.statusCode == 200) {
-        final dir = await getApplicationDocumentsDirectory();
-        final file = File('${dir.path}/game_${widget.game['id']}.html');
-        await file.writeAsString(res.body);
-
+        // Simpan file ke HP
+        await htmlFile.writeAsString(res.body);
+        
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Game berhasil diunduh! Bisa dimainkan offline.')));
-          setState(() => _isOffline = true);
-          _controller.loadHtmlString(res.body);
+          setState(() {
+            _isDownloading = false;
+            _statusMessage = 'Memuat game...';
+            _isFromCache = true;
+          });
         }
+        
+        // Load file lokal (internet tetap nyala untuk Ruffle CDN)
+        await _controller.loadFile(htmlFile.path);
       } else {
-        throw Exception("Gagal mengunduh file game");
+        throw Exception("Server mengembalikan status ${res.statusCode}");
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Gagal download: $e')));
+        setState(() {
+          _isDownloading = false;
+          _statusMessage = 'Gagal mengunduh: $e';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Gagal download: $e'),
+            action: SnackBarAction(label: 'Coba Lagi', onPressed: () => _downloadAndLoad(htmlFile)),
+          ),
+        );
       }
-    } finally {
-      if (mounted) setState(() => _isDownloading = false);
     }
+  }
+
+  // Re-download game (hapus cache lama, ambil versi baru)
+  Future<void> _refreshGame() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final htmlFile = File('${dir.path}/games/${widget.game['id']}/index.html');
+    
+    if (await htmlFile.exists()) {
+      await htmlFile.delete();
+    }
+    
+    setState(() {
+      _isLoading = true;
+      _isFromCache = false;
+      _statusMessage = 'Memuat ulang...';
+    });
+    
+    await _downloadAndLoad(htmlFile);
   }
 
   void _sendKeyEvent(String key, String code, int keyCode, String type) {
@@ -209,24 +265,32 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
             icon: Icon(_showGamepad ? Icons.gamepad : Icons.gamepad_outlined),
             onPressed: () => setState(() => _showGamepad = !_showGamepad),
           ),
-          if (_isOffline)
+          if (_isFromCache && !_isDownloading)
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.orangeAccent),
+              tooltip: 'Muat Ulang Game',
+              onPressed: _refreshGame,
+            ),
+          if (_isFromCache)
             const Padding(
               padding: EdgeInsets.only(right: 16),
-              child: Center(child: Text('📴 Offline', style: TextStyle(color: Colors.green, fontSize: 12))),
-            )
-          else
-            IconButton(
-              icon: _isDownloading
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Icon(Icons.download),
-              onPressed: _isDownloading ? null : _downloadGame,
-            )
+              child: Center(child: Text('💾 Tersimpan', style: TextStyle(color: Colors.green, fontSize: 12))),
+            ),
         ],
       ),
       body: Stack(
         children: [
           _isLoading
-              ? const Center(child: CircularProgressIndicator(color: Color(0xFFE53935)))
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const CircularProgressIndicator(color: Color(0xFFE53935)),
+                      const SizedBox(height: 20),
+                      Text(_statusMessage, style: const TextStyle(color: Colors.white70)),
+                    ],
+                  ),
+                )
               : WebViewWidget(controller: _controller),
 
           if (_showGamepad && !_isLoading)
