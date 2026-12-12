@@ -22,24 +22,24 @@ class DuniamuApp extends StatelessWidget {
       title: 'Duniamu',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primaryColor: const Color(0xFFFF5E3A),
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        primaryColor: const Color(0xFFE53935),
+        scaffoldBackgroundColor: const Color(0xFF0F0F0F),
         useMaterial3: true,
         
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: const Color(0xFF1E1E1E),
+        backgroundColor: const Color(0xFF1A1A1A),
         contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Colors.redAccent, width: 1.5),
+          side: const BorderSide(color: Color(0xFFE53935), width: 1.5),
         ),
         elevation: 8,
       ),
       textTheme: GoogleFonts.plusJakartaSansTextTheme(),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFF5E3A),
-          primary: const Color(0xFFFF5E3A),
+          seedColor: const Color(0xFFE53935),
+          primary: const Color(0xFFE53935),
         ),
       ),
       home: const PermissionGate(),
@@ -99,11 +99,11 @@ class _PermissionGateState extends State<PermissionGate> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.book, size: 80, color: Color(0xFFFF5E3A)),
+            const Icon(Icons.book, size: 80, color: Color(0xFFE53935)),
             const SizedBox(height: 16),
-            const Text('Duniamu', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFFFF5E3A))),
+            const Text('Duniamu', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Color(0xFFE53935))),
             const SizedBox(height: 24),
-            const CircularProgressIndicator(color: Color(0xFFFF5E3A)),
+            const CircularProgressIndicator(color: Color(0xFFE53935)),
             const SizedBox(height: 16),
             const Text('Memuat...', style: TextStyle(color: Colors.grey)),
           ],
@@ -140,13 +140,13 @@ class _MainScreenState extends State<MainScreen> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFFF5E3A).withOpacity(0.2),
+        backgroundColor: const Color(0xFF121212),
+        indicatorColor: const Color(0xFFE53935).withOpacity(0.3),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Color(0xFFFF5E3A)), label: 'Beranda'),
-          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore, color: Color(0xFFFF5E3A)), label: 'Jelajah'),
-          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet, color: Color(0xFFFF5E3A)), label: 'Dompet'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Color(0xFFFF5E3A)), label: 'Akun'),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: Color(0xFFE53935)), label: 'Beranda'),
+          NavigationDestination(icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore, color: Color(0xFFE53935)), label: 'Jelajah'),
+          NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet, color: Color(0xFFE53935)), label: 'Dompet'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: Color(0xFFE53935)), label: 'Akun'),
         ],
       ),
     );
