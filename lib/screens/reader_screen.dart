@@ -1,8 +1,5 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:flowery_tts/flowery_tts.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api_service.dart';
 import '../offline_cache_service.dart';
@@ -24,42 +21,53 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Color _bgColor = Colors.white;
   Color _textColor = Colors.black;
 
-  // --- FALLBACK TTS VARIABLES ---
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  // TTS Variables
   final FlutterTts _flutterTts = FlutterTts();
-  final FloweryTts _flowery = FloweryTts();
   bool _isSpeaking = false;
-  bool _isLoadingAudio = false;
-  bool _isSystemTtsReady = false;
+  bool _isTtsReady = false;
 
   @override
   void initState() {
     super.initState();
     _initSettings();
     _loadChapter();
-    _setupAudioPlayer();
-    _initSystemTts();
+    _initTts();
   }
 
-  void _setupAudioPlayer() {
-    _audioPlayer.playerStateStream.listen((state) {
-      if (state.processingState == ProcessingState.completed && mounted) {
-        setState(() => _isSpeaking = false);
-      }
-    });
-  }
-
-  Future<void> _initSystemTts() async {
+  Future<void> _initTts() async {
     try {
-      await _flutterTts.setLanguage("id-ID");
+      // Cek ketersediaan bahasa Indonesia
+      var isAvailable = await _flutterTts.isLanguageAvailable("id-ID");
+      if (isAvailable == true) {
+        await _flutterTts.setLanguage("id-ID");
+        // Coba set ke suara wanita jika tersedia (biasanya default di Android adalah wanita)
+        await _flutterTts.setVoice({"name": "id-id-x-idc-local", "locale": "id-ID"});
+      } else {
+        // Fallback ke bahasa default jika ID tidak ada
+        await _flutterTts.setLanguage("en-US"); 
+      }
+      
       await _flutterTts.setSpeechRate(0.45);
       await _flutterTts.setVolume(1.0);
+      await _flutterTts.setPitch(1.0);
+
       _flutterTts.setCompletionHandler(() {
         if (mounted) setState(() => _isSpeaking = false);
       });
-      _isSystemTtsReady = true;
+
+      _flutterTts.setErrorHandler((msg) {
+        if (mounted) {
+          setState(() => _isSpeaking = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('❌ Mesin suara tidak merespons. Pastikan Google TTS aktif.'))
+          );
+        }
+      });
+
+      _isTtsReady = true;
+      if (mounted) setState(() {});
     } catch (e) {
-      debugPrint("System TTS Init Error: $e");
+      debugPrint("TTS Init Error: $e");
     }
   }
 
@@ -67,6 +75,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final prefs = await SharedPreferences.getInstance();
     final isDark = prefs.getBool('reader_dark_mode') ?? false;
     final size = prefs.getDouble('reader_font_size') ?? 18.0;
+    
     if (mounted) {
       setState(() {
         isDarkMode = isDark;
@@ -96,56 +105,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
-  // --- LOGIKA FALLBACK TTS ---
   void _toggleTts() async {
-    if (chapter == null) return;
+    if (chapter == null || !_isTtsReady) return;
 
     if (_isSpeaking) {
-      await _audioPlayer.stop();
       await _flutterTts.stop();
       setState(() => _isSpeaking = false);
-      return;
-    }
-
-    setState(() => _isLoadingAudio = true);
-    String text = "${chapter!['title']}. ${chapter!['content']}";
-    if (text.length > 3000) text = text.substring(0, 3000) + "...";
-
-    // 1. Coba Flowery TTS (Online)
-    try {
-      final audioBytes = await _flowery.tts(text: text, voice: 'id-ID-Standard-A');
-      if (audioBytes != null && audioBytes.isNotEmpty) {
-        await _audioPlayer.setAudioSource(
-          Uint8ListAudioSource(audioBytes, contentType: 'audio/mpeg'),
-        );
-        await _audioPlayer.play();
-        setState(() { _isSpeaking = true; _isLoadingAudio = false; });
-        return; // Berhasil, keluar dari fungsi
-      }
-    } catch (e) {
-      debugPrint("Flowery TTS Gagal: $e. Beralih ke TTS Sistem.");
-    }
-
-    // 2. Fallback ke Flutter TTS (Sistem)
-    if (_isSystemTtsReady) {
-      try {
-        await _flutterTts.speak(text);
-        setState(() { _isSpeaking = true; _isLoadingAudio = false; });
-        return; // Berhasil
-      } catch (e) {
-        debugPrint("System TTS Gagal: $e");
-      }
-    }
-
-    // 3. Jika semua gagal
-    setState(() => _isLoadingAudio = false);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('❌ Gagal memuat suara. Periksa koneksi internet atau pengaturan TTS di HP Anda.')),
-      );
+    } else {
+      String text = "${chapter!['title']}. ${chapter!['content']}";
+      await _flutterTts.speak(text);
+      setState(() => _isSpeaking = true);
     }
   }
 
+  // === FITUR GIFT CREATOR ===
   Future<void> _supportAuthor() async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -162,13 +135,23 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ],
       ),
     );
+
     if (confirm != true) return;
-    final res = await ApiService.post('/user/support_author', {'novel_id': widget.novelId, 'amount': 5});
+
+    final res = await ApiService.post('/user/support_author', {
+      'novel_id': widget.novelId,
+      'amount': 5,
+    });
+
     if (!mounted) return;
     if (res['ok'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🩸 Darah persembahan diterima!')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('🩸 Darah persembahan diterima! 5 Koin mengalir ke sang Penulis.')),
+      );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 ${res['error']}')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('💀 ${res['error']}')),
+      );
     }
   }
 
@@ -221,7 +204,6 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   void dispose() {
-    _audioPlayer.dispose();
     _flutterTts.stop();
     super.dispose();
   }
@@ -239,13 +221,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
         iconTheme: IconThemeData(color: _textColor),
         elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.favorite, color: Colors.pink, size: 24), onPressed: _supportAuthor),
+          // TOMBOL GIFT
           IconButton(
-            icon: _isLoadingAudio 
-              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Color(0xFFE53935), strokeWidth: 2))
-              : Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, color: const Color(0xFFE53935), size: 28),
-            onPressed: _isLoadingAudio ? null : _toggleTts,
+            icon: const Icon(Icons.favorite, color: Colors.pink, size: 24),
+            onPressed: _supportAuthor,
           ),
+          // TOMBOL TTS
+          IconButton(
+            icon: Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, 
+              color: _isTtsReady ? const Color(0xFFE53935) : Colors.grey, size: 28),
+            onPressed: _isTtsReady ? _toggleTts : null,
+          ),
+          // TOMBOL PENGATURAN
           IconButton(icon: Icon(Icons.settings, color: _textColor), onPressed: _showSettings),
         ],
       ),
