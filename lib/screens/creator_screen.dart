@@ -14,29 +14,38 @@ class CreatorScreen extends StatefulWidget {
 
 class _CreatorScreenState extends State<CreatorScreen> {
   List<Map<String, dynamic>> _drafts = [];
+  List<Map<String, dynamic>> _published = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadDrafts();
+    _loadData();
   }
 
-  Future<void> _loadDrafts() async {
+  Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
+    
     final draftsJson = prefs.getStringList('creator_drafts') ?? [];
+    final publishedJson = prefs.getStringList('creator_published') ?? [];
+
+    if (!mounted) return;
     setState(() {
       _drafts = draftsJson.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
+      _published = publishedJson.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
       _isLoading = false;
     });
   }
 
-  Future<void> _deleteDraft(int index) async {
+  Future<void> _deleteItem(bool isPublished, int index) async {
     final prefs = await SharedPreferences.getInstance();
-    _drafts.removeAt(index);
-    final draftsJson = _drafts.map((e) => jsonEncode(e)).toList();
-    await prefs.setStringList('creator_drafts', draftsJson);
-    _loadDrafts();
+    final key = isPublished ? 'creator_published' : 'creator_drafts';
+    
+    List<Map<String, dynamic>> list = isPublished ? _published : _drafts;
+    list.removeAt(index);
+    
+    await prefs.setStringList(key, list.map((e) => jsonEncode(e)).toList());
+    _loadData();
   }
 
   @override
@@ -63,14 +72,14 @@ class _CreatorScreenState extends State<CreatorScreen> {
             ? const Center(child: CircularProgressIndicator(color: Color(0xFFE53935)))
             : TabBarView(
                 children: [
-                  _buildPublishedTab(),
-                  _buildDraftsTab(),
+                  _buildListTab(_published, true),
+                  _buildListTab(_drafts, false),
                 ],
               ),
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () async {
             await Navigator.push(context, MaterialPageRoute(builder: (_) => const NovelEditorScreen()));
-            _loadDrafts();
+            _loadData();
           },
           backgroundColor: const Color(0xFFE53935),
           icon: const Icon(Icons.add, color: Colors.white),
@@ -80,28 +89,15 @@ class _CreatorScreenState extends State<CreatorScreen> {
     );
   }
 
-  Widget _buildPublishedTab() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.menu_book, size: 80, color: Colors.grey),
-          SizedBox(height: 16),
-          Text('Belum ada karya yang terbit.', style: TextStyle(color: Colors.grey)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDraftsTab() {
-    if (_drafts.isEmpty) {
-      return const Center(
+  Widget _buildListTab(List<Map<String, dynamic>> list, bool isPublished) {
+    if (list.isEmpty) {
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.edit_document, size: 80, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('Belum ada draft.', style: TextStyle(color: Colors.grey)),
+            Icon(isPublished ? Icons.menu_book : Icons.edit_document, size: 80, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text(isPublished ? 'Belum ada karya yang terbit.' : 'Belum ada draft.', style: const TextStyle(color: Colors.grey)),
           ],
         ),
       );
@@ -109,9 +105,9 @@ class _CreatorScreenState extends State<CreatorScreen> {
 
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: _drafts.length,
+      itemCount: list.length,
       itemBuilder: (context, i) {
-        final d = _drafts[i];
+        final d = list[i];
         final chapters = d['chapters'] as List? ?? [];
         return Card(
           color: const Color(0xFF1A1A1A),
@@ -132,14 +128,16 @@ class _CreatorScreenState extends State<CreatorScreen> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.delete, color: Colors.redAccent),
-                  onPressed: () => _deleteDraft(i),
+                  onPressed: () => _deleteItem(isPublished, i),
                 ),
                 const Icon(Icons.chevron_right, color: Color(0xFFE53935)),
               ],
             ),
             onTap: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => NovelEditorScreen(draftIndex: i, initialData: d)));
-              _loadDrafts();
+              await Navigator.push(context, MaterialPageRoute(
+                builder: (_) => NovelEditorScreen(index: i, initialData: d, isPublished: isPublished)
+              ));
+              _loadData();
             },
           ),
         );
@@ -149,12 +147,14 @@ class _CreatorScreenState extends State<CreatorScreen> {
 }
 
 // ==========================================
-// 2. HALAMAN EDIT NOVEL (INFO & LIST BAB)
+// 2. HALAMAN EDIT NOVEL
 // ==========================================
 class NovelEditorScreen extends StatefulWidget {
-  final int? draftIndex;
+  final int? index;
   final Map<String, dynamic>? initialData;
-  const NovelEditorScreen({super.key, this.draftIndex, this.initialData});
+  final bool isPublished;
+
+  const NovelEditorScreen({super.key, this.index, this.initialData, this.isPublished = false});
 
   @override
   State<NovelEditorScreen> createState() => _NovelEditorScreenState();
@@ -178,10 +178,12 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
     }
   }
 
-  Future<void> _saveDraft() async {
+  Future<void> _saveLocal() async {
     final prefs = await SharedPreferences.getInstance();
-    final draftsJson = prefs.getStringList('creator_drafts') ?? [];
-    List<Map<String, dynamic>> drafts = draftsJson.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
+    final key = widget.isPublished ? 'creator_published' : 'creator_drafts';
+    
+    final listJson = prefs.getStringList(key) ?? [];
+    List<Map<String, dynamic>> list = listJson.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
 
     final newData = {
       'title': _titleCtrl.text.isEmpty ? 'Tanpa Judul' : _titleCtrl.text,
@@ -191,17 +193,18 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
       'updated_at': DateTime.now().toIso8601String(),
     };
 
-    if (widget.draftIndex != null) {
-      drafts[widget.draftIndex!] = newData;
+    if (widget.index != null) {
+      list[widget.index!] = newData;
     } else {
-      drafts.add(newData);
+      list.add(newData);
     }
 
-    await prefs.setStringList('creator_drafts', drafts.map((e) => jsonEncode(e)).toList());
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('💾 Draft berhasil disimpan!')));
-      // Jangan pop context agar user bisa lanjut edit
-    }
+    await prefs.setStringList(key, list.map((e) => jsonEncode(e)).toList());
+    
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(widget.isPublished ? '💾 Perubahan disimpan (Lokal)!' : '💾 Draft berhasil disimpan!')));
+    
+    if (!widget.isPublished) Navigator.pop(context); // Pop only if draft
   }
 
   Future<void> _publish() async {
@@ -212,9 +215,9 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
 
     setState(() => _isPublishing = true);
     
-    // API saat ini hanya menerima 1 konten bab pertama
     final firstChapterContent = _chapters.first['content'] ?? '';
 
+    // API LAMA: Hanya menerima judul, sinopsis, kategori, dan 1 konten bab.
     final res = await ApiService.post('/user/upload_novel', {
       'title': _titleCtrl.text,
       'synopsis': _synopsisCtrl.text,
@@ -225,21 +228,41 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
     setState(() => _isPublishing = false);
 
     if (res['ok'] == true) {
-      if (widget.draftIndex != null) {
-        final prefs = await SharedPreferences.getInstance();
-        final draftsJson = prefs.getStringList('creator_drafts') ?? [];
-        List<Map<String, dynamic>> drafts = draftsJson.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
-        drafts.removeAt(widget.draftIndex!);
+      final prefs = await SharedPreferences.getInstance();
+      
+      // 1. Simpan ke Daftar TERBIT (Lokal) agar tidak hilang
+      final pubJson = prefs.getStringList('creator_published') ?? [];
+      List<Map<String, dynamic>> pubList = pubJson.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
+      
+      final newData = {
+        'title': _titleCtrl.text,
+        'synopsis': _synopsisCtrl.text,
+        'category': _category,
+        'chapters': _chapters,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+
+      if (widget.isPublished && widget.index != null) {
+        pubList[widget.index!] = newData; // Update yang sudah ada
+      } else {
+        pubList.add(newData); // Tambah baru
+      }
+      await prefs.setStringList('creator_published', pubList.map((e) => jsonEncode(e)).toList());
+
+      // 2. Hapus dari DRAFT jika ini publish dari draft
+      if (!widget.isPublished && widget.index != null) {
+        final draftJson = prefs.getStringList('creator_drafts') ?? [];
+        List<Map<String, dynamic>> drafts = draftJson.map((e) => jsonDecode(e) as Map<String, dynamic>).toList();
+        drafts.removeAt(widget.index!);
         await prefs.setStringList('creator_drafts', drafts.map((e) => jsonEncode(e)).toList());
       }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🩸 Novel berhasil diterbitkan!')));
-        Navigator.pop(context);
-      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🩸 Novel berhasil diterbitkan!')));
+      Navigator.pop(context);
     } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 Gagal: ${res['error']}')));
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 Gagal: ${res['error']}')));
     }
   }
 
@@ -248,7 +271,7 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0F0F0F),
       appBar: AppBar(
-        title: Text(widget.draftIndex == null ? 'Novel Baru' : 'Edit Novel'),
+        title: Text(widget.isPublished ? 'Edit Karya Terbit' : (widget.index == null ? 'Novel Baru' : 'Edit Draft')),
         backgroundColor: const Color(0xFF121212),
         foregroundColor: Colors.white,
         actions: [
@@ -256,7 +279,7 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
             onPressed: _isPublishing ? null : _publish,
             child: _isPublishing 
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white))
-              : const Text('PUBLISH', style: TextStyle(color: Color(0xFFE53935), fontWeight: FontWeight.bold)),
+              : Text('PUBLISH', style: TextStyle(color: widget.isPublished ? Colors.grey : const Color(0xFFE53935), fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -311,12 +334,10 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
                 const Text('Daftar Bab', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                 TextButton.icon(
                   onPressed: () async {
-                    // Mengambil data dari ChapterEditorScreen
                     final newChapter = await Navigator.push<Map<String, dynamic>>(
                       context, 
                       MaterialPageRoute(builder: (_) => const ChapterEditorScreen())
                     );
-                    // Jika data tidak null (user klik SIMPAN), tambahkan ke list
                     if (newChapter != null) {
                       setState(() {
                         _chapters.add(newChapter);
@@ -351,7 +372,6 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
                           icon: const Icon(Icons.delete, color: Colors.red),
                           onPressed: () => setState(() => _chapters.removeAt(i)),
                         ),
-                        // Fitur Edit Bab: Buka editor dengan data yang sudah ada
                         onTap: () async {
                           final updatedChapter = await Navigator.push<Map<String, dynamic>>(
                             context,
@@ -374,13 +394,13 @@ class _NovelEditorScreenState extends State<NovelEditorScreen> {
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                onPressed: _saveDraft,
+                onPressed: _saveLocal,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1A1A1A),
                   side: const BorderSide(color: Color(0xFFE53935)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
-                child: const Text('Simpan sebagai Draft', style: TextStyle(color: Colors.white)),
+                child: Text(widget.isPublished ? 'Simpan Perubahan' : 'Simpan sebagai Draft', style: const TextStyle(color: Colors.white)),
               ),
             )
           ],
@@ -429,7 +449,6 @@ class _ChapterEditorScreenState extends State<ChapterEditorScreen> {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('⚠️ Isi judul dan konten bab!')));
                 return;
               }
-              // Kirim balik data ke halaman sebelumnya
               Navigator.pop(context, {
                 'title': _titleCtrl.text,
                 'content': _contentCtrl.text,
