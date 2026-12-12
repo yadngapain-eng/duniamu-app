@@ -70,6 +70,14 @@ jobs:
       - name: Update label
         run: |
           sed -i 's/android:label="duniamu_app"/android:label="Duniamu"/' android/app/src/main/AndroidManifest.xml
+      - name: Add TTS Queries to Manifest
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          # Cari tag penutup manifest dan sisipkan queries TTS sebelum penutup
+          if ! grep -q "android.intent.action.TTS_SERVICE" $MANIFEST; then
+            sed -i 's|</manifest>|    <queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n</manifest>|' $MANIFEST
+          fi
+
       
       - name: Get Packages
         run: flutter pub get
