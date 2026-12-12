@@ -1,8 +1,9 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_edge_tts/flutter_edge_tts.dart';
+import 'package:just_audio/just_audio.dart';
 import '../api_service.dart';
-import '../ad_service.dart';
 import '../offline_cache_service.dart';
 
 class ReaderScreen extends StatefulWidget {
@@ -22,105 +23,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Color _bgColor = Colors.white;
   Color _textColor = Colors.black;
 
-  // TTS Variables
-  final FlutterTts _flutterTts = FlutterTts();
+  // --- EDGE TTS VARIABLES ---
+  final FlutterEdgeTts _edgeTts = FlutterEdgeTts(
+    voice: 'id-ID-GadisNeural', // Suara Wanita Indonesia
+    outputFormat: EdgeTtsOutputFormat.audio24Khz96KbitrateMonoMp3,
+  );
+  final AudioPlayer _audioPlayer = AudioPlayer();
   bool _isSpeaking = false;
-  bool _isTtsReady = false;
-  String _ttsStatusMessage = 'Mendeteksi mesin suara...';
+  bool _isLoadingAudio = false;
 
   @override
   void initState() {
     super.initState();
     _initSettings();
     _loadChapter();
-    _initSmartTts();
+    _setupAudioPlayer();
   }
 
-  Future<void> _initSmartTts() async {
-    try {
-      // 1. Dapatkan daftar engine TTS yang tersedia (biasanya Google TTS)
-      var engines = await _flutterTts.getEngines;
-      if (engines.isNotEmpty) {
-        // Gunakan Google TTS jika tersedia
-        if (engines.contains("com.google.android.tts")) {
-          await _flutterTts.setEngine("com.google.android.tts");
-        }
+  void _setupAudioPlayer() {
+    // Dengarkan status player untuk mereset tombol saat suara habis
+    _audioPlayer.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed && mounted) {
+        setState(() => _isSpeaking = false);
       }
-
-      // 2. Cek ketersediaan bahasa Indonesia
-      var isAvailable = await _flutterTts.isLanguageAvailable("id-ID");
-      
-      if (isAvailable == true) {
-        await _flutterTts.setLanguage("id-ID");
-        _ttsStatusMessage = 'Siap membacakan.';
-      } else {
-        // Fallback jika bahasa Indonesia tidak ada
-        await _flutterTts.setLanguage("en-US");
-        _ttsStatusMessage = 'Bahasa Indonesia tidak ditemukan. Menggunakan bahasa default.';
-        if (mounted) _showTtsDownloadDialog();
-      }
-
-      await _flutterTts.setSpeechRate(0.45);
-      await _flutterTts.setVolume(1.0);
-      await _flutterTts.setPitch(1.0);
-
-      _flutterTts.setCompletionHandler(() {
-        if (mounted) setState(() => _isSpeaking = false);
-      });
-
-      _flutterTts.setErrorHandler((msg) {
-        if (mounted) {
-          setState(() => _isSpeaking = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('❌ Gagal memutar suara.'))
-          );
-        }
-      });
-
-      _isTtsReady = true;
-      if (mounted) setState(() {});
-    } catch (e) {
-      debugPrint("TTS Init Error: $e");
-      _ttsStatusMessage = 'Gagal inisialisasi TTS.';
-    }
-  }
-
-  // Dialog Notifikasi untuk "Mengunduh" bahasa
-  void _showTtsDownloadDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.downloading, color: Color(0xFFE53935)),
-            SizedBox(width: 8),
-            Text('Unduh Suara'),
-          ],
-        ),
-        content: const Text(
-          'Mesin suara Bahasa Indonesia belum terinstal di perangkat Anda. '
-          'Aplikasi akan mengarahkan Anda ke Pengaturan Suara HP untuk mengunduhnya. '
-          'Setelah terunduh, fitur suara akan otomatis aktif.'
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Nanti', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE53935)),
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Buka Pengaturan > Bahasa & Input > Output Teks-ke-Ucapan > Unduh Bahasa Indonesia.'))
-              );
-            },
-            child: const Text('Mengerti', style: TextStyle(color: Colors.white)),
-          )
-        ],
-      ),
-    );
+    });
   }
 
   Future<void> _initSettings() async {
@@ -158,19 +84,50 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _toggleTts() async {
-    if (chapter == null || !_isTtsReady) return;
+    if (chapter == null) return;
 
     if (_isSpeaking) {
-      await _flutterTts.stop();
+      await _audioPlayer.stop();
       setState(() => _isSpeaking = false);
-    } else {
+      return;
+    }
+
+    setState(() => _isLoadingAudio = true);
+
+    try {
+      // Ambil teks dari chapter
       String text = "${chapter!['title']}. ${chapter!['content']}";
-      await _flutterTts.speak(text);
-      setState(() => _isSpeaking = true);
+      
+      // Batasi panjang teks (Edge TTS punya batasan karakter per request)
+      if (text.length > 3000) {
+        text = text.substring(0, 3000) + "...";
+      }
+
+      // Minta suara dari server Microsoft Edge
+      final result = await _edgeTts.synthesize(
+        text,
+        prosody: const EdgeTtsProsody(rate: '1.0', pitch: '+0Hz', volume: '100'),
+      );
+
+      final Uint8List audioBytes = result.audioBytes;
+
+      // Muat dan putar audio
+      await _audioPlayer.setAudioSource(
+        Uint8ListAudioSource(audioBytes, contentType: 'audio/mpeg'),
+      );
+      await _audioPlayer.play();
+      
+      setState(() { _isSpeaking = true; _isLoadingAudio = false; });
+    } catch (e) {
+      setState(() => _isLoadingAudio = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('❌ Gagal memuat suara. Pastikan Anda terhubung ke internet.')),
+        );
+      }
     }
   }
 
-  // === FITUR GIFT CREATOR (DIPULIHKAN) ===
   Future<void> _supportAuthor() async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -256,7 +213,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
 
   @override
   void dispose() {
-    _flutterTts.stop();
+    _audioPlayer.dispose();
+    _edgeTts.close();
     super.dispose();
   }
 
@@ -273,20 +231,17 @@ class _ReaderScreenState extends State<ReaderScreen> {
         iconTheme: IconThemeData(color: _textColor),
         elevation: 0,
         actions: [
-          // TOMBOL GIFT CREATOR
           IconButton(
             icon: const Icon(Icons.favorite, color: Colors.pink, size: 24),
-            tooltip: 'Dukung Penulis (5 Coin)',
             onPressed: _supportAuthor,
           ),
-          // TOMBOL TTS
           IconButton(
-            icon: Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, 
-              color: _isTtsReady ? const Color(0xFFE53935) : Colors.grey, size: 28),
-            onPressed: _isTtsReady ? _toggleTts : null,
-            tooltip: _isTtsReady ? 'Bacakan' : _ttsStatusMessage,
+            icon: _isLoadingAudio 
+              ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Color(0xFFE53935), strokeWidth: 2))
+              : Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, 
+                  color: const Color(0xFFE53935), size: 28),
+            onPressed: _isLoadingAudio ? null : _toggleTts,
           ),
-          // TOMBOL PENGATURAN
           IconButton(icon: Icon(Icons.settings, color: _textColor), onPressed: _showSettings),
         ],
       ),
