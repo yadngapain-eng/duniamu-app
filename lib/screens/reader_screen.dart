@@ -22,9 +22,9 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Color _bgColor = Colors.white;
   Color _textColor = Colors.black;
 
-  // TTS Variables
   final FlutterTts _flutterTts = FlutterTts();
   bool _isSpeaking = false;
+  bool _isTtsReady = false;
 
   @override
   void initState() {
@@ -34,24 +34,56 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _initTts();
   }
 
-  void _initTts() {
-    _flutterTts.setLanguage("id-ID");
-    _flutterTts.setSpeechRate(0.5);
-    _flutterTts.setCompletionHandler(() {
-      if (mounted) setState(() => _isSpeaking = false);
-    });
+  Future<void> _initTts() async {
+    try {
+      var isAvailable = await _flutterTts.isLanguageAvailable("id-ID");
+      if (isAvailable == true) {
+        await _flutterTts.setLanguage("id-ID");
+      } else {
+        await _flutterTts.setLanguage("en-US"); // Fallback
+      }
+      await _flutterTts.setSpeechRate(0.45); // Sedikit lebih lambat untuk horor
+      await _flutterTts.setVolume(1.0);
+      await _flutterTts.setPitch(1.0);
+      
+      _flutterTts.setCompletionHandler(() {
+        if (mounted) setState(() => _isSpeaking = false);
+      });
+
+      _flutterTts.setErrorHandler((msg) {
+        if (mounted) {
+          setState(() => _isSpeaking = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('❌ Mesin suara tidak merespons.'))
+          );
+        }
+      });
+
+      _isTtsReady = true;
+    } catch (e) {
+      debugPrint("TTS Init Error: $e");
+    }
   }
 
   Future<void> _initSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    final isDark = prefs.getBool('dark_mode') ?? false;
+    final isDark = prefs.getBool('reader_dark_mode') ?? false;
+    final size = prefs.getDouble('reader_font_size') ?? 18.0;
+    
     if (mounted) {
       setState(() {
         isDarkMode = isDark;
+        _fontSize = size;
         _bgColor = isDark ? const Color(0xFF121212) : Colors.white;
         _textColor = isDark ? Colors.white : Colors.black;
       });
     }
+  }
+
+  Future<void> _saveSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('reader_dark_mode', isDarkMode);
+    await prefs.setDouble('reader_font_size', _fontSize);
   }
 
   Future<void> _loadChapter() async {
@@ -68,7 +100,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   }
 
   void _toggleTts() async {
-    if (chapter == null) return;
+    if (chapter == null || !_isTtsReady) return;
+
     if (_isSpeaking) {
       await _flutterTts.stop();
       setState(() => _isSpeaking = false);
@@ -82,36 +115,47 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _showSettings() {
     showModalBottomSheet(
       context: context,
-      builder: (_) => Container(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Pengaturan Baca', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            Row(children: [
-              const Text('Ukuran Font'),
-              Expanded(child: Slider(value: _fontSize, min: 14, max: 26, onChanged: (v) => setState(() => _fontSize = v))),
-            ]),
-            const SizedBox(height: 8),
-            const Text('Warna Latar'),
-            const SizedBox(height: 8),
-            Row(children: [
-              _colorBtn(Colors.white, Colors.black),
-              _colorBtn(const Color(0xFFF5E6D3), Colors.black87),
-              _colorBtn(const Color(0xFF1E1E1E), Colors.white),
-            ]),
-          ],
-        ),
+      backgroundColor: _bgColor,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Pengaturan Baca', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _textColor)),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Text('Ukuran Font', style: TextStyle(color: _textColor)),
+                  Expanded(child: Slider(
+                    value: _fontSize, min: 14, max: 30,
+                    onChanged: (v) {
+                      setState(() => _fontSize = v);
+                      setModalState(() {});
+                      _saveSettings();
+                    }
+                  )),
+                ]),
+                SwitchListTile(
+                  title: Text('Mode Malam', style: TextStyle(color: _textColor)),
+                  value: isDarkMode,
+                  activeColor: const Color(0xFFE53935),
+                  onChanged: (v) {
+                    setState(() {
+                      isDarkMode = v;
+                      _bgColor = v ? const Color(0xFF121212) : Colors.white;
+                      _textColor = v ? Colors.white : Colors.black;
+                    });
+                    setModalState(() {});
+                    _saveSettings();
+                  },
+                ),
+              ],
+            ),
+          );
+        }
       ),
-    );
-  }
-
-  Widget _colorBtn(Color bg, Color text) {
-    return GestureDetector(
-      onTap: () => setState(() { _bgColor = bg; _textColor = text; isDarkMode = bg == const Color(0xFF1E1E1E); }),
-      child: Container(margin: const EdgeInsets.only(right: 12), width: 40, height: 40, decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: Colors.grey))),
     );
   }
 
@@ -132,8 +176,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
         title: Text(widget.novelTitle, style: TextStyle(color: _textColor, fontSize: 16)),
         backgroundColor: _bgColor,
         iconTheme: IconThemeData(color: _textColor),
+        elevation: 0,
         actions: [
-          IconButton(icon: Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, color: Color(0xFFE53935)), tooltip: 'Bacakan (TTS)', onPressed: _toggleTts),
+          IconButton(
+            icon: Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, 
+              color: _isTtsReady ? const Color(0xFFE53935) : Colors.grey, size: 28),
+            onPressed: _isTtsReady ? _toggleTts : null,
+          ),
           IconButton(icon: Icon(Icons.settings, color: _textColor), onPressed: _showSettings),
         ],
       ),
