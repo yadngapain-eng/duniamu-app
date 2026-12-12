@@ -98,8 +98,7 @@ class _WalletScreenState extends State<WalletScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dompet & Withdraw'),
-        backgroundColor: const Color(0xFF121212),
-        iconTheme: const IconThemeData(color: Colors.white),
+        backgroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.history, color: Color(0xFFFF5E3A)),
@@ -115,7 +114,7 @@ class _WalletScreenState extends State<WalletScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF1A1A1A), Color(0xFF000000)]),
+                gradient: LinearGradient(colors: [Colors.grey[900]!, Colors.grey[800]!]),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
               ),
@@ -135,7 +134,7 @@ class _WalletScreenState extends State<WalletScreen> {
               icon: const Icon(Icons.play_circle),
               label: const Text('Tonton Iklan (+5 - 30 Koin)'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD4AF37),
+                backgroundColor: Colors.amber,
                 foregroundColor: Colors.black,
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -148,7 +147,7 @@ class _WalletScreenState extends State<WalletScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _method,
-              decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: const Color(0xFF1E1E1E)),
+              decoration: InputDecoration(border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
               items: ['DANA', 'OVO', 'Pulsa'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
               onChanged: (v) => setState(() => _method = v!),
             ),
@@ -156,19 +155,19 @@ class _WalletScreenState extends State<WalletScreen> {
             TextField(
               controller: _accountCtrl,
               keyboardType: TextInputType.phone,
-              decoration: InputDecoration(labelText: 'Nomor HP / Akun', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: const Color(0xFF1E1E1E)),
+              decoration: InputDecoration(labelText: 'Nomor HP / Akun', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: 'Jumlah Koin (Min 5.000)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: const Color(0xFF1E1E1E)),
+              decoration: InputDecoration(labelText: 'Jumlah Koin (Min 5.000)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: withdraw,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE53935),
+                backgroundColor: const Color(0xFFFF5E3A),
                 foregroundColor: Colors.white,
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
