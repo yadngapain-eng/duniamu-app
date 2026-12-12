@@ -1,8 +1,9 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_edge_tts/flutter_edge_tts.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flowery_tts/flowery_tts.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../api_service.dart';
 import '../offline_cache_service.dart';
 
@@ -23,14 +24,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   Color _bgColor = Colors.white;
   Color _textColor = Colors.black;
 
-  // --- EDGE TTS VARIABLES ---
-  final FlutterEdgeTts _edgeTts = FlutterEdgeTts(
-    voice: 'id-ID-GadisNeural', // Suara Wanita Indonesia
-    outputFormat: EdgeTtsOutputFormat.audio24Khz96KbitrateMonoMp3,
-  );
+  // --- FALLBACK TTS VARIABLES ---
   final AudioPlayer _audioPlayer = AudioPlayer();
+  final FlutterTts _flutterTts = FlutterTts();
+  final FloweryTts _flowery = FloweryTts();
   bool _isSpeaking = false;
   bool _isLoadingAudio = false;
+  bool _isSystemTtsReady = false;
 
   @override
   void initState() {
@@ -38,10 +38,10 @@ class _ReaderScreenState extends State<ReaderScreen> {
     _initSettings();
     _loadChapter();
     _setupAudioPlayer();
+    _initSystemTts();
   }
 
   void _setupAudioPlayer() {
-    // Dengarkan status player untuk mereset tombol saat suara habis
     _audioPlayer.playerStateStream.listen((state) {
       if (state.processingState == ProcessingState.completed && mounted) {
         setState(() => _isSpeaking = false);
@@ -49,11 +49,24 @@ class _ReaderScreenState extends State<ReaderScreen> {
     });
   }
 
+  Future<void> _initSystemTts() async {
+    try {
+      await _flutterTts.setLanguage("id-ID");
+      await _flutterTts.setSpeechRate(0.45);
+      await _flutterTts.setVolume(1.0);
+      _flutterTts.setCompletionHandler(() {
+        if (mounted) setState(() => _isSpeaking = false);
+      });
+      _isSystemTtsReady = true;
+    } catch (e) {
+      debugPrint("System TTS Init Error: $e");
+    }
+  }
+
   Future<void> _initSettings() async {
     final prefs = await SharedPreferences.getInstance();
     final isDark = prefs.getBool('reader_dark_mode') ?? false;
     final size = prefs.getDouble('reader_font_size') ?? 18.0;
-    
     if (mounted) {
       setState(() {
         isDarkMode = isDark;
@@ -83,48 +96,53 @@ class _ReaderScreenState extends State<ReaderScreen> {
     }
   }
 
+  // --- LOGIKA FALLBACK TTS ---
   void _toggleTts() async {
     if (chapter == null) return;
 
     if (_isSpeaking) {
       await _audioPlayer.stop();
+      await _flutterTts.stop();
       setState(() => _isSpeaking = false);
       return;
     }
 
     setState(() => _isLoadingAudio = true);
+    String text = "${chapter!['title']}. ${chapter!['content']}";
+    if (text.length > 3000) text = text.substring(0, 3000) + "...";
 
+    // 1. Coba Flowery TTS (Online)
     try {
-      // Ambil teks dari chapter
-      String text = "${chapter!['title']}. ${chapter!['content']}";
-      
-      // Batasi panjang teks (Edge TTS punya batasan karakter per request)
-      if (text.length > 3000) {
-        text = text.substring(0, 3000) + "...";
-      }
-
-      // Minta suara dari server Microsoft Edge
-      final result = await _edgeTts.synthesize(
-        text,
-        prosody: const EdgeTtsProsody(rate: '1.0', pitch: '+0Hz', volume: '100'),
-      );
-
-      final Uint8List audioBytes = result.audioBytes;
-
-      // Muat dan putar audio
-      await _audioPlayer.setAudioSource(
-        Uint8ListAudioSource(audioBytes, contentType: 'audio/mpeg'),
-      );
-      await _audioPlayer.play();
-      
-      setState(() { _isSpeaking = true; _isLoadingAudio = false; });
-    } catch (e) {
-      setState(() => _isLoadingAudio = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('❌ Gagal memuat suara. Pastikan Anda terhubung ke internet.')),
+      final audioBytes = await _flowery.tts(text: text, voice: 'id-ID-Standard-A');
+      if (audioBytes != null && audioBytes.isNotEmpty) {
+        await _audioPlayer.setAudioSource(
+          Uint8ListAudioSource(audioBytes, contentType: 'audio/mpeg'),
         );
+        await _audioPlayer.play();
+        setState(() { _isSpeaking = true; _isLoadingAudio = false; });
+        return; // Berhasil, keluar dari fungsi
       }
+    } catch (e) {
+      debugPrint("Flowery TTS Gagal: $e. Beralih ke TTS Sistem.");
+    }
+
+    // 2. Fallback ke Flutter TTS (Sistem)
+    if (_isSystemTtsReady) {
+      try {
+        await _flutterTts.speak(text);
+        setState(() { _isSpeaking = true; _isLoadingAudio = false; });
+        return; // Berhasil
+      } catch (e) {
+        debugPrint("System TTS Gagal: $e");
+      }
+    }
+
+    // 3. Jika semua gagal
+    setState(() => _isLoadingAudio = false);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('❌ Gagal memuat suara. Periksa koneksi internet atau pengaturan TTS di HP Anda.')),
+      );
     }
   }
 
@@ -144,23 +162,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
         ],
       ),
     );
-
     if (confirm != true) return;
-
-    final res = await ApiService.post('/user/support_author', {
-      'novel_id': widget.novelId,
-      'amount': 5,
-    });
-
+    final res = await ApiService.post('/user/support_author', {'novel_id': widget.novelId, 'amount': 5});
     if (!mounted) return;
     if (res['ok'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('🩸 Darah persembahan diterima! 5 Koin mengalir ke sang Penulis.')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('🩸 Darah persembahan diterima!')));
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('💀 ${res['error']}')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 ${res['error']}')));
     }
   }
 
@@ -214,7 +222,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void dispose() {
     _audioPlayer.dispose();
-    _edgeTts.close();
+    _flutterTts.stop();
     super.dispose();
   }
 
@@ -231,15 +239,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
         iconTheme: IconThemeData(color: _textColor),
         elevation: 0,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.favorite, color: Colors.pink, size: 24),
-            onPressed: _supportAuthor,
-          ),
+          IconButton(icon: const Icon(Icons.favorite, color: Colors.pink, size: 24), onPressed: _supportAuthor),
           IconButton(
             icon: _isLoadingAudio 
               ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Color(0xFFE53935), strokeWidth: 2))
-              : Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, 
-                  color: const Color(0xFFE53935), size: 28),
+              : Icon(_isSpeaking ? Icons.stop_circle : Icons.play_circle_fill, color: const Color(0xFFE53935), size: 28),
             onPressed: _isLoadingAudio ? null : _toggleTts,
           ),
           IconButton(icon: Icon(Icons.settings, color: _textColor), onPressed: _showSettings),
