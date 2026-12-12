@@ -197,9 +197,9 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   }
 
   Future<void> _loadLocalGame(Directory gameDir) async {
-    // Path folder dari ZIP biasanya: HTML-Games-V2-main/nama-game/index.html
-    // Sesuaikan path sesuai struktur folder GitHub
-    final gameFolderName = widget.game['title'].toString().toLowerCase().replaceAll(' ', '-');
+    // Path folder PERSIS sesuai dengan nama di database (yang diambil dari GitHub)
+    // Tidak ada perubahan huruf besar/kecil atau penggantian spasi
+    final gameFolderName = widget.game['title'].toString();
     final localPath = '${gameDir.path}/HTML-Games-V2-main/$gameFolderName/index.html';
     
     final file = File(localPath);
