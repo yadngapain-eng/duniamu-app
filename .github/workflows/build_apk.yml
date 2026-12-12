@@ -31,6 +31,10 @@ jobs:
       - name: Generate Android
         run: |
           flutter create . --platforms=android --project-name=duniamu_app --org=duniamu.app.com
+          # Fix minSdkVersion untuk flutter_tts
+          sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 21/' android/app/build.gradle
+          sed -i 's/minSdkVersion 19/minSdkVersion 21/' android/app/build.gradle
+          sed -i 's/minSdkVersion 16/minSdkVersion 21/' android/app/build.gradle
       
       # === INJECT SEMUA PERMISSION ===
       - name: Inject ALL permissions to AndroidManifest
