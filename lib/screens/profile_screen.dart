@@ -5,6 +5,7 @@ import 'login_screen.dart';
 import 'history_screen.dart';
 import 'bookmark_screen.dart';
 import 'settings_screen.dart';
+import 'mini_games_screen.dart';
 import 'missions_screen.dart';
 import 'missions_screen.dart';
 
@@ -76,6 +77,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }),
           _buildMenuItem(Icons.assignment_turned_in, 'Misi Harian', () {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const MissionsScreen()));
+          }),
+          _buildMenuItem(Icons.gamepad, 'Mini Games', () {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => const MiniGamesScreen()));
           }),
           _buildMenuItem(Icons.settings, 'Pengaturan', () {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())).then((_) => loadProfile());
