@@ -41,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final coinStr = user!['coin']?.toString() ?? '0';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil Saya'), backgroundColor: const Color(0xFF121212), foregroundColor: Colors.white, elevation: 0),
+      appBar: AppBar(title: const Text('Profil Saya'), backgroundColor: Colors.white, elevation: 0),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -50,7 +50,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 CircleAvatar(
                   radius: 50,
-                  backgroundColor: const Color(0xFFE53935),
+                  backgroundColor: const Color(0xFFFF5E3A),
                   child: Text(nameStr[0].toUpperCase(), style: const TextStyle(fontSize: 40, color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
                 const SizedBox(height: 16),
@@ -60,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Chip(
                   avatar: const Icon(Icons.monetization_on, color: Colors.amber),
                   label: Text('$coinStr Koin', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  backgroundColor: const Color(0xFFD4AF37).withOpacity(0.2),
+                  backgroundColor: Colors.amber.withOpacity(0.2),
                 ),
               ],
             ),
@@ -98,11 +98,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.grey.shade800)),
-      color: const Color(0xFF1A1A1A),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: Colors.grey.shade200)),
       child: ListTile(
-        leading: Icon(icon, color: isRed ? Colors.redAccent : const Color(0xFFE53935)),
-        title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: isRed ? Colors.redAccent : Colors.white)),
+        leading: Icon(icon, color: isRed ? Colors.red : const Color(0xFFFF5E3A)),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.bold, color: isRed ? Colors.red : Colors.black)),
         trailing: const Icon(Icons.chevron_right, color: Colors.grey),
         onTap: onTap,
       ),
