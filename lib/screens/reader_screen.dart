@@ -54,7 +54,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         if (mounted) {
           setState(() => _isSpeaking = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('❌ Mesin suara tidak merespons.'))
+            const SnackBar(content: Text('❌ Gagal memutar suara. Pastikan Google Text-to-Speech aktif di HP Anda.'))
           );
         }
       });
