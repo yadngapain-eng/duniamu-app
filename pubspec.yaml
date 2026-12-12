@@ -20,7 +20,7 @@ dependencies:
   unity_ads_plugin: ^0.3.30
   flutter_tts: ^3.8.5
   flutter_edge_tts: 0.0.2
-  just_audio: ^0.10.5
+  just_audio: ^0.9.42
 
 flutter:
   uses-material-design: true
