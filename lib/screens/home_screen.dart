@@ -86,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Duniamu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFE53935))),
+                    const Text('Duniamu', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFFFF5E3A))),
                     if (user != null)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -115,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF8B0000), Color(0xFF1A1A1A)]),
+                    gradient: const LinearGradient(colors: [Color(0xFFFF5E3A), Color(0xFFFF8A65)]),
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [BoxShadow(color: const Color(0xFFFF5E3A).withOpacity(0.4), blurRadius: 15, offset: const Offset(0, 8))],
                   ),
@@ -135,15 +135,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E1E1E),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE53935), width: 1.5),
+                        border: Border.all(color: const Color(0xFFFF5E3A), width: 2),
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.calendar_today, color: Color(0xFFE53935)),
+                          Icon(Icons.calendar_today, color: Color(0xFFFF5E3A)),
                           SizedBox(width: 12),
-                          Expanded(child: Text('Klaim Koin Harian', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white))),
+                          Expanded(child: Text('Klaim Koin Harian', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                           Icon(Icons.chevron_right, color: Colors.grey),
                         ],
                       ),
