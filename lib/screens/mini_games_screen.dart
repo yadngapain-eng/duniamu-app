@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:archive/archive_io.dart';
 import '../api_service.dart';
 
 class MiniGamesScreen extends StatefulWidget {
@@ -82,8 +83,6 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   late final WebViewController _controller;
   bool _isLoading = true;
   bool _isDownloading = false;
-  bool _isFromCache = false;
-  bool _showGamepad = true;
   String _statusMessage = 'Menyiapkan game...';
 
   @override
@@ -96,7 +95,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         NavigationDelegate(
           onPageFinished: (String url) {
             if (mounted) setState(() => _isLoading = false);
-            // Paksa fokus ke canvas setelah halaman dimuat
+            // Paksa fokus ke canvas
             _controller.runJavaScript('''
               setTimeout(function() {
                 var canvas = document.querySelector('canvas');
@@ -114,143 +113,107 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   }
 
   // ==========================================
-  // FLOW BARU: Cek Cache → Download Otomatis → Load Lokal
+  // LOGIKA BARU: DOWNLOAD ZIP & EKSTRAK
   // ==========================================
   Future<void> _initGame() async {
-    final gameId = widget.game['id'];
     final dir = await getApplicationDocumentsDirectory();
+    final gameDir = Directory('${dir.path}/games');
     
-    // Buat folder khusus untuk game (agar bisa simpan aset jika ada)
-    final gameDir = Directory('${dir.path}/games/$gameId');
+    // Cek folder game, jika belum ada buat
     if (!await gameDir.exists()) {
       await gameDir.create(recursive: true);
     }
-    
-    final htmlFile = File('${gameDir.path}/index.html');
 
-    // Cek apakah file sudah ada di HP
-    if (await htmlFile.exists()) {
-      print("Game ditemukan di cache lokal. Memuat dari HP...");
-      if (mounted) {
-        setState(() {
-          _statusMessage = 'Memuat dari penyimpanan HP...';
-          _isFromCache = true;
-        });
-      }
-      // Load dari file lokal (internet tetap aktif untuk CDN)
-      await _controller.loadFile(htmlFile.path);
+    // Kita gunakan link ZIP dari GitHub
+    // Format URL ZIP GitHub: https://github.com/user/repo/archive/refs/heads/branch.zip
+    // Sesuaikan URL ZIP dengan repositori yang Anda gunakan
+    final String repoZipUrl = "https://github.com/tw31122007/HTML-Games-V2/archive/refs/heads/main.zip";
+    
+    // Cek apakah repo sudah pernah diunduh
+    final flagFile = File('${gameDir.path}/repo_downloaded.txt');
+    if (!await flagFile.exists()) {
+      // Jika belum, unduh dan ekstrak
+      await _downloadAndExtractZip(repoZipUrl, gameDir, flagFile);
     } else {
-      // Belum ada, download otomatis
-      print("Game belum ada di HP. Mengunduh dari server...");
-      await _downloadAndLoad(htmlFile);
+      // Jika sudah, langsung buka game
+      await _loadLocalGame(gameDir);
     }
   }
 
-  Future<void> _downloadAndLoad(File htmlFile) async {
-    if (mounted) {
-      setState(() {
-        _isDownloading = true;
-        _statusMessage = 'Mengunduh game ke HP (hanya sekali)...';
-      });
-    }
+  Future<void> _downloadAndExtractZip(String url, Directory gameDir, File flagFile) async {
+    setState(() {
+      _isDownloading = true;
+      _statusMessage = 'Mengunduh seluruh game (hanya sekali)...';
+    });
 
     try {
-      final res = await http.get(Uri.parse(widget.game['url']));
-      
+      final res = await http.get(Uri.parse(url));
       if (res.statusCode == 200) {
-        // Simpan file ke HP
-        await htmlFile.writeAsString(res.body);
+        final zipPath = '${gameDir.path}/games.zip';
+        final zipFile = File(zipPath);
+        await zipFile.writeAsBytes(res.bodyBytes);
+
+        setState(() => _statusMessage = 'Mengekstrak file game...');
         
-        if (mounted) {
-          setState(() {
-            _isDownloading = false;
-            _statusMessage = 'Memuat game...';
-            _isFromCache = true;
-          });
+        // Ekstrak file ZIP
+        final bytes = await zipFile.readAsBytes();
+        final archive = ZipDecoder().decodeBytes(bytes);
+        
+        for (final file in archive) {
+          final filename = file.name;
+          if (file.isFile) {
+            final data = file.content as List<int>;
+            final outFile = File('${gameDir.path}/$filename');
+            await outFile.create(recursive: true);
+            await outFile.writeAsBytes(data);
+          } else {
+            await Directory('${gameDir.path}/$filename').create(recursive: true);
+          }
         }
         
-        // Load file lokal (internet tetap nyala untuk Ruffle CDN)
-        await _controller.loadFile(htmlFile.path);
-      } else {
-        throw Exception("Server mengembalikan status ${res.statusCode}");
-      }
-    } catch (e) {
-      if (mounted) {
+        // Hapus file ZIP setelah ekstrak
+        await zipFile.delete();
+        // Buat file penanda bahwa unduhan sukses
+        await flagFile.writeAsString('OK');
+
         setState(() {
           _isDownloading = false;
-          _statusMessage = 'Gagal mengunduh: $e';
+          _statusMessage = 'Memuat game...';
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ Gagal download: $e'),
-            action: SnackBarAction(label: 'Coba Lagi', onPressed: () => _downloadAndLoad(htmlFile)),
-          ),
-        );
+        
+        await _loadLocalGame(gameDir);
+      } else {
+        throw Exception("Gagal mengunduh ZIP (Status: ${res.statusCode})");
+      }
+    } catch (e) {
+      setState(() {
+        _isDownloading = false;
+        _statusMessage = 'Gagal mengunduh: $e';
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Gagal download: $e')));
       }
     }
   }
 
-  // Re-download game (hapus cache lama, ambil versi baru)
-  Future<void> _refreshGame() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final htmlFile = File('${dir.path}/games/${widget.game['id']}/index.html');
+  Future<void> _loadLocalGame(Directory gameDir) async {
+    // Path folder dari ZIP biasanya: HTML-Games-V2-main/nama-game/index.html
+    // Sesuaikan path sesuai struktur folder GitHub
+    final gameFolderName = widget.game['title'].toString().toLowerCase().replaceAll(' ', '-');
+    final localPath = '${gameDir.path}/HTML-Games-V2-main/$gameFolderName/index.html';
     
-    if (await htmlFile.exists()) {
-      await htmlFile.delete();
-    }
-    
-    setState(() {
-      _isLoading = true;
-      _isFromCache = false;
-      _statusMessage = 'Memuat ulang...';
-    });
-    
-    await _downloadAndLoad(htmlFile);
-  }
-
-  void _sendKeyEvent(String key, String code, int keyCode, String type) {
-    final js = '''
-      (function() {
-        var canvas = document.querySelector('canvas');
-        if (canvas) { canvas.focus(); }
-
-        var event = new KeyboardEvent('$type', {
-          'key': '$key',
-          'code': '$code',
-          'bubbles': true,
-          'cancelable': true,
-          'view': window
+    final file = File(localPath);
+    if (await file.exists()) {
+      await _controller.loadFile(localPath);
+      if (mounted) setState(() => _isLoading = false);
+    } else {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _statusMessage = 'Folder game tidak ditemukan. Periksa kembali nama folder.';
         });
-
-        Object.defineProperty(event, 'keyCode', {'get': function() { return $keyCode; }});
-        Object.defineProperty(event, 'which', {'get': function() { return $keyCode; }});
-        Object.defineProperty(event, 'charCode', {'get': function() { return $keyCode; }});
-
-        window.dispatchEvent(event);
-        document.dispatchEvent(event);
-        if (canvas) { canvas.dispatchEvent(event); }
-      })();
-    ''';
-    _controller.runJavaScript(js);
-  }
-
-  Widget _buildControlButton(IconData icon, String key, String code, int keyCode) {
-    return Listener(
-      onPointerDown: (_) => _sendKeyEvent(key, code, keyCode, 'keydown'),
-      onPointerUp: (_) => _sendKeyEvent(key, code, keyCode, 'keyup'),
-      onPointerCancel: (_) => _sendKeyEvent(key, code, keyCode, 'keyup'),
-      child: Container(
-        width: 65, height: 65,
-        margin: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.15),
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withOpacity(0.4), width: 2),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 5)],
-        ),
-        child: Icon(icon, color: Colors.white, size: 35),
-      ),
-    );
+      }
+    }
   }
 
   @override
@@ -260,76 +223,19 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         title: Text(widget.game['title'] ?? 'Game'),
         backgroundColor: const Color(0xFF121212),
         foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: Icon(_showGamepad ? Icons.gamepad : Icons.gamepad_outlined),
-            onPressed: () => setState(() => _showGamepad = !_showGamepad),
-          ),
-          if (_isFromCache && !_isDownloading)
-            IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.orangeAccent),
-              tooltip: 'Muat Ulang Game',
-              onPressed: _refreshGame,
-            ),
-          if (_isFromCache)
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: Center(child: Text('💾 Tersimpan', style: TextStyle(color: Colors.green, fontSize: 12))),
-            ),
-        ],
       ),
-      body: Stack(
-        children: [
-          _isLoading
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const CircularProgressIndicator(color: Color(0xFFE53935)),
-                      const SizedBox(height: 20),
-                      Text(_statusMessage, style: const TextStyle(color: Colors.white70)),
-                    ],
-                  ),
-                )
-              : WebViewWidget(controller: _controller),
-
-          if (_showGamepad && !_isLoading)
-            Positioned(
-              bottom: 20, left: 0, right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: _isLoading || _isDownloading
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 10),
-                    child: Column(
-                      children: [
-                        _buildControlButton(Icons.arrow_drop_up, 'ArrowUp', 'ArrowUp', 38),
-                        Row(
-                          children: [
-                            _buildControlButton(Icons.arrow_left, 'ArrowLeft', 'ArrowLeft', 37),
-                            const SizedBox(width: 15),
-                            _buildControlButton(Icons.arrow_right, 'ArrowRight', 'ArrowRight', 39),
-                          ],
-                        ),
-                        _buildControlButton(Icons.arrow_drop_down, 'ArrowDown', 'ArrowDown', 40),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 10, bottom: 20),
-                    child: Row(
-                      children: [
-                        _buildControlButton(Icons.refresh, 'Escape', 'Escape', 27),
-                        const SizedBox(width: 15),
-                        _buildControlButton(Icons.sports_soccer, ' ', 'Space', 32),
-                      ],
-                    ),
-                  ),
+                  const CircularProgressIndicator(color: Color(0xFFE53935)),
+                  const SizedBox(height: 20),
+                  Text(_statusMessage, style: const TextStyle(color: Colors.white70)),
                 ],
               ),
-            ),
-        ],
-      ),
+            )
+          : WebViewWidget(controller: _controller),
     );
   }
 }
