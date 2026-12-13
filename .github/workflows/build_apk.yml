@@ -70,6 +70,8 @@ jobs:
       - name: Update label
         run: |
           sed -i 's/android:label="duniamu_app"/android:label="Duniamu"/' android/app/src/main/AndroidManifest.xml
+          # Izinkan Cleartext HTTP untuk Localhost Server (WebView)
+          sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
       - name: Add TTS Queries to Manifest
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
