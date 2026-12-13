@@ -38,7 +38,7 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0F0F0F),
       appBar: AppBar(
-        title: const Text('Mini Games', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Mini Games (Offline)', style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: const Color(0xFF121212),
         foregroundColor: Colors.white,
       ),
@@ -81,9 +81,14 @@ class GamePlayerScreen extends StatefulWidget {
 
 class _GamePlayerScreenState extends State<GamePlayerScreen> {
   late final WebViewController _controller;
-  bool _isLoading = true;
+  
+  // State untuk Progress
+  bool _isInitializing = true;
   bool _isDownloading = false;
-  String _statusMessage = 'Menyiapkan game...';
+  bool _isExtracting = false;
+  double _downloadProgress = 0.0;
+  String _statusMessage = 'Menyiapkan...';
+  String _speedMessage = '';
 
   @override
   void initState() {
@@ -94,15 +99,12 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageFinished: (String url) {
-            if (mounted) setState(() => _isLoading = false);
-            // Paksa fokus ke canvas
+            if (mounted) setState(() => _isInitializing = false);
+            // Paksa fokus ke canvas untuk Ruffle/Game HTML5
             _controller.runJavaScript('''
               setTimeout(function() {
                 var canvas = document.querySelector('canvas');
-                if (canvas) { 
-                  canvas.setAttribute('tabindex', '0');
-                  canvas.focus(); 
-                }
+                if (canvas) { canvas.setAttribute('tabindex', '0'); canvas.focus(); }
                 window.focus();
               }, 1000);
             ''');
@@ -112,108 +114,194 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
     _initGame();
   }
 
-  // ==========================================
-  // LOGIKA BARU: DOWNLOAD ZIP & EKSTRAK
-  // ==========================================
   Future<void> _initGame() async {
     final dir = await getApplicationDocumentsDirectory();
     final gameDir = Directory('${dir.path}/games');
+    final extractedFolder = Directory('${gameDir.path}/HTML-Games-V2-main');
     
-    // Cek folder game, jika belum ada buat
-    if (!await gameDir.exists()) {
-      await gameDir.create(recursive: true);
-    }
+    // Pastikan folder utama ada
+    if (!await gameDir.exists()) await gameDir.create(recursive: true);
 
-    // Kita gunakan link ZIP dari GitHub
-    // Format URL ZIP GitHub: https://github.com/user/repo/archive/refs/heads/branch.zip
-    // Sesuaikan URL ZIP dengan repositori yang Anda gunakan
-    final String repoZipUrl = "https://github.com/tw31122007/HTML-Games-V2/archive/refs/heads/main.zip";
-    
-    // Cek apakah repo sudah pernah diunduh
-    final flagFile = File('${gameDir.path}/repo_downloaded.txt');
-    if (!await flagFile.exists()) {
-      // Jika belum, unduh dan ekstrak
-      await _downloadAndExtractZip(repoZipUrl, gameDir, flagFile);
-    } else {
-      // Jika sudah, langsung buka game
+    // Cek apakah file ZIP atau folder hasil ekstrak sudah ada
+    if (await extractedFolder.exists()) {
+      // Folder sudah ada, langsung load game
       await _loadLocalGame(gameDir);
+    } else {
+      // Belum ada, paksa unduh ZIP
+      await _downloadAndExtractZip(gameDir);
     }
   }
 
-  Future<void> _downloadAndExtractZip(String url, Directory gameDir, File flagFile) async {
+  Future<void> _downloadAndExtractZip(Directory gameDir) async {
     setState(() {
       _isDownloading = true;
-      _statusMessage = 'Mengunduh seluruh game (hanya sekali)...';
+      _statusMessage = 'Mengunduh Paket Game...';
     });
 
+    final String repoZipUrl = "https://github.com/tw31122007/HTML-Games-V2/archive/refs/heads/main.zip";
+    final zipPath = '${gameDir.path}/games.zip';
+    final zipFile = File(zipPath);
+
     try {
-      final res = await http.get(Uri.parse(url));
-      if (res.statusCode == 200) {
-        final zipPath = '${gameDir.path}/games.zip';
-        final zipFile = File(zipPath);
-        await zipFile.writeAsBytes(res.bodyBytes);
+      final client = http.Client();
+      final request = http.Request('GET', Uri.parse(repoZipUrl));
+      final response = await client.send(request);
 
-        setState(() => _statusMessage = 'Mengekstrak file game...');
+      if (response.statusCode != 200) throw Exception("Server merespons: ${response.statusCode}");
+
+      final contentLength = response.contentLength ?? 0;
+      int receivedBytes = 0;
+      final startTime = DateTime.now();
+
+      final sink = zipFile.openWrite();
+
+      // Stream download untuk progress bar
+      await for (final chunk in response.stream) {
+        sink.add(chunk);
+        receivedBytes += chunk.length;
         
-        // Ekstrak file ZIP
-        final bytes = await zipFile.readAsBytes();
-        final archive = ZipDecoder().decodeBytes(bytes);
-        
-        for (final file in archive) {
-          final filename = file.name;
-          if (file.isFile) {
-            final data = file.content as List<int>;
-            final outFile = File('${gameDir.path}/$filename');
-            await outFile.create(recursive: true);
-            await outFile.writeAsBytes(data);
-          } else {
-            await Directory('${gameDir.path}/$filename').create(recursive: true);
-          }
+        // Hitung progress & kecepatan
+        final elapsed = DateTime.now().difference(startTime).inSeconds;
+        final speedMBps = elapsed > 0 ? (receivedBytes / 1024 / 1024) / elapsed : 0.0;
+
+        if (contentLength > 0 && mounted) {
+          setState(() {
+            _downloadProgress = receivedBytes / contentLength;
+            _speedMessage = '${(receivedBytes / 1024 / 1024).toStringAsFixed(1)} MB / ${(contentLength / 1024 / 1024).toStringAsFixed(1)} MB (${speedMBps.toStringAsFixed(1)} MB/s)';
+          });
         }
-        
-        // Hapus file ZIP setelah ekstrak
-        await zipFile.delete();
-        // Buat file penanda bahwa unduhan sukses
-        await flagFile.writeAsString('OK');
-
-        setState(() {
-          _isDownloading = false;
-          _statusMessage = 'Memuat game...';
-        });
-        
-        await _loadLocalGame(gameDir);
-      } else {
-        throw Exception("Gagal mengunduh ZIP (Status: ${res.statusCode})");
       }
-    } catch (e) {
+      await sink.close();
+      client.close();
+
+      // Mulai ekstraksi
       setState(() {
         _isDownloading = false;
-        _statusMessage = 'Gagal mengunduh: $e';
+        _isExtracting = true;
+        _statusMessage = 'Mengekstrak 330+ Game...';
       });
+
+      // Beri jeda UI sebentar sebelum proses berat
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      final bytes = await zipFile.readAsBytes();
+      final archive = ZipDecoder().decodeBytes(bytes);
+
+      for (final file in archive) {
+        final filename = file.name;
+        if (file.isFile) {
+          final data = file.content as List<int>;
+          final outFile = File('${gameDir.path}/$filename');
+          await outFile.create(recursive: true);
+          await outFile.writeAsBytes(data);
+        } else {
+          await Directory('${gameDir.path}/$filename').create(recursive: true);
+        }
+      }
+
+      // Hapus ZIP setelah ekstrak selesai
+      await zipFile.delete();
+
+      setState(() {
+        _isExtracting = false;
+        _statusMessage = 'Memuat Game...';
+      });
+      
+      await _loadLocalGame(gameDir);
+
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('❌ Gagal download: $e')));
+        setState(() {
+          _isDownloading = false;
+          _isExtracting = false;
+          _statusMessage = 'Gagal: $e';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Gagal download: $e'),
+            action: SnackBarAction(label: 'Coba Lagi', onPressed: () {
+              setState(() => _statusMessage = 'Menyiapkan...');
+              _downloadAndExtractZip(gameDir);
+            }),
+          ),
+        );
       }
     }
   }
 
   Future<void> _loadLocalGame(Directory gameDir) async {
-    // Path folder PERSIS sesuai dengan nama di database (yang diambil dari GitHub)
-    // Tidak ada perubahan huruf besar/kecil atau penggantian spasi
+    // Ambil nama folder PERSIS dari database (harus sama dengan GitHub)
     final gameFolderName = widget.game['title'].toString();
     final localPath = '${gameDir.path}/HTML-Games-V2-main/$gameFolderName/index.html';
     
     final file = File(localPath);
     if (await file.exists()) {
       await _controller.loadFile(localPath);
-      if (mounted) setState(() => _isLoading = false);
     } else {
       if (mounted) {
         setState(() {
-          _isLoading = false;
-          _statusMessage = 'Folder game tidak ditemukan. Periksa kembali nama folder.';
+          _isInitializing = false;
+          _statusMessage = 'Folder game "$gameFolderName" tidak ditemukan di dalam paket.';
         });
       }
     }
+  }
+
+  // ==========================================
+  // UI PROGRESS BAR YANG KEREN
+  // ==========================================
+  Widget _buildLoadingUI() {
+    return Container(
+      color: const Color(0xFF0F0F0F),
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // Ikon Animasi
+          Icon(
+            _isDownloading ? Icons.cloud_download : (_isExtracting ? Icons.folder_zip : Icons.sports_esports),
+            size: 80,
+            color: const Color(0xFFE53935),
+          ),
+          const SizedBox(height: 24),
+          
+          // Teks Status
+          Text(
+            _statusMessage,
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+
+          // Progress Bar (Hanya muncul saat download)
+          if (_isDownloading) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: LinearProgressIndicator(
+                value: _downloadProgress,
+                backgroundColor: Colors.grey[800],
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE53935)),
+                minHeight: 20,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '${(_downloadProgress * 100).toStringAsFixed(1)}%',
+              style: const TextStyle(color: Color(0xFFE53935), fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _speedMessage,
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            ),
+          ] else if (_isExtracting) ...[
+             const CircularProgressIndicator(color: Colors.white70),
+             const SizedBox(height: 16),
+             const Text('Jangan tutup aplikasi...', style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic)),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -224,17 +312,9 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         backgroundColor: const Color(0xFF121212),
         foregroundColor: Colors.white,
       ),
-      body: _isLoading || _isDownloading
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(color: Color(0xFFE53935)),
-                  const SizedBox(height: 20),
-                  Text(_statusMessage, style: const TextStyle(color: Colors.white70)),
-                ],
-              ),
-            )
+      // Jika masih inisialisasi/download/ekstrak, tampilkan UI Progress
+      body: _isInitializing || _isDownloading || _isExtracting
+          ? _buildLoadingUI()
           : WebViewWidget(controller: _controller),
     );
   }
