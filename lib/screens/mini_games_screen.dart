@@ -87,6 +87,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   bool _isDownloading = false;
   String _statusMessage = 'Menyiapkan...';
   String _progressMessage = '';
+  double _downloadProgress = 0.0;
 
   @override
   void initState() {
@@ -98,7 +99,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         NavigationDelegate(
           onPageFinished: (String url) {
             if (mounted) setState(() => _isInitializing = false);
-            // Auto-focus canvas
+            // Auto-focus canvas untuk game HTML5 / Ruffle
             _controller.runJavaScript('''
               setTimeout(function() {
                 var canvas = document.querySelector('canvas');
@@ -114,7 +115,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
 
   Future<void> _initGame() async {
     final dir = await getApplicationDocumentsDirectory();
-    final folderName = widget.game['title'].toString();
+    final folderName = widget.game['title'].toString(); // Nama folder PERSIS dari DB
     final gameFolder = Directory('${dir.path}/games/$folderName');
     final indexFile = File('${gameFolder.path}/index.html');
 
@@ -122,56 +123,68 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
       // Game sudah ada di HP
       await _loadLocalGame(indexFile.path);
     } else {
-      // Game belum ada, download khusus game ini
-      await _downloadSpecificGame(folderName, gameFolder);
+      // Game belum ada, unduh khusus game ini
+      await _downloadGameRecursively(folderName, gameFolder);
     }
   }
 
   // ==========================================
-  // FUNGSI DOWNLOAD PER GAME (GitHub API)
+  // FUNGSI DOWNLOAD REKURSIF (HANYA GAME YANG DIKLIK)
   // ==========================================
-  Future<void> _downloadSpecificGame(String folderName, Directory gameFolder) async {
+  Future<void> _downloadGameRecursively(String folderName, Directory gameFolder) async {
     setState(() {
       _isDownloading = true;
-      _statusMessage = 'Mengunduh Game...';
+      _statusMessage = 'Mengunduh Game $folderName...';
       _progressMessage = 'Menghubungi server...';
     });
 
     try {
-      // Ambil daftar file di folder game tersebut
-      final apiUrl = 'https://api.github.com/repos/tw31122007/HTML-Games-V2/contents/$folderName';
-      final res = await http.get(Uri.parse(apiUrl));
-
-      if (res.statusCode != 200) {
-        throw Exception("Folder game tidak ditemukan di server.");
-      }
-
-      final List<dynamic> files = jsonDecode(res.body);
+      // 1. Ambil struktur folder dari GitHub API
+      final treeUrl = 'https://api.github.com/repos/tw31122007/HTML-Games-V2/git/trees/main?recursive=1';
+      final treeRes = await http.get(Uri.parse(treeUrl));
       
-      // Hitung total file (termasuk subfolder jika ada)
-      int totalFiles = files.where((f) => f['type'] == 'file').length;
-      int downloadedFiles = 0;
+      if (treeRes.statusCode != 200) throw Exception("Gagal mengambil struktur folder (HTTP ${treeRes.statusCode})");
 
-      if (totalFiles == 0) throw Exception("Game tidak memiliki file.");
+      final treeData = jsonDecode(treeRes.body);
+      final List<dynamic> allFiles = treeData['tree'];
+      
+      // 2. Filter hanya file yang berada di dalam folder game yang dipilih
+      final gameFiles = allFiles.where((file) => 
+        file['type'] == 'blob' && 
+        file['path'].startsWith('$folderName/')
+      ).toList();
+
+      if (gameFiles.isEmpty) throw Exception("Folder game tidak ditemukan di server.");
+
+      int totalFiles = gameFiles.length;
+      int downloadedFiles = 0;
 
       if (!await gameFolder.exists()) await gameFolder.create(recursive: true);
 
-      // Loop dan unduh setiap file
-      for (var fileData in files) {
-        if (fileData['type'] == 'file') {
-          final downloadUrl = fileData['download_url'];
-          final fileName = fileData['name'];
-          
-          setState(() {
-            _progressMessage = 'Mengunduh $fileName ($downloadedFiles/$totalFiles)';
-          });
+      // 3. Loop dan unduh setiap file
+      for (var file in gameFiles) {
+        final filePath = file['path']; // cth: 1v1lol/assets/image.png
+        final downloadUrl = 'https://raw.githubusercontent.com/tw31122007/HTML-Games-V2/main/$filePath';
+        
+        // Buat nama file yang lebih pendek untuk UI
+        final shortName = filePath.split('/').last;
 
-          final fileRes = await http.get(Uri.parse(downloadUrl));
-          if (fileRes.statusCode == 200) {
-            final file = File('${gameFolder.path}/$fileName');
-            await file.writeAsBytes(fileRes.bodyBytes);
-            downloadedFiles++;
-          }
+        setState(() {
+          _progressMessage = 'Mengunduh: $shortName ($downloadedFiles/$totalFiles)';
+          _downloadProgress = downloadedFiles / totalFiles;
+        });
+
+        final res = await http.get(Uri.parse(downloadUrl));
+        if (res.statusCode == 200) {
+          // Tentukan path lokal relatif terhadap gameFolder
+          // cth: '1v1lol/assets/image.png' -> 'assets/image.png'
+          final relativePath = filePath.substring(folderName.length + 1); 
+          final localFile = File('${gameFolder.path}/$relativePath');
+          
+          // Buat direktori induk jika belum ada
+          await localFile.parent.create(recursive: true);
+          await localFile.writeAsBytes(res.bodyBytes);
+          downloadedFiles++;
         }
       }
 
@@ -180,7 +193,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         _statusMessage = 'Memuat Game...';
       });
 
-      // Buka game
+      // 4. Muat game
       await _loadLocalGame('${gameFolder.path}/index.html');
 
     } catch (e) {
@@ -194,7 +207,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
             content: Text('❌ Gagal download: $e'),
             action: SnackBarAction(label: 'Coba Lagi', onPressed: () {
               setState(() => _statusMessage = 'Menyiapkan...');
-              _downloadSpecificGame(folderName, gameFolder);
+              _downloadGameRecursively(folderName, gameFolder);
             }),
           ),
         );
@@ -217,7 +230,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   }
 
   // ==========================================
-  // UI DOWNLOAD YANG JELAS (TIDAK STUCK)
+  // UI PROGRESS YANG JELAS & KEREN
   // ==========================================
   Widget _buildLoadingUI() {
     return Container(
@@ -240,24 +253,31 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Progress Bar: Hanya muncul jika sedang download
           if (_isDownloading) ...[
+            // Progress Bar
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              // Gunakan Indeterminate Progress Bar (animasi berjalan) 
-              // karena kita tidak tahu total ukuran byte, hanya jumlah file
-              child: const LinearProgressIndicator(
-                backgroundColor: Colors.grey,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFE53935)),
+              child: LinearProgressIndicator(
+                value: _downloadProgress,
+                backgroundColor: Colors.grey[800],
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE53935)),
                 minHeight: 20,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            // Persentase
             Text(
-              _progressMessage,
-              style: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.bold),
+              '${(_downloadProgress * 100).toStringAsFixed(1)}%',
+              style: const TextStyle(color: Color(0xFFE53935), fontSize: 28, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
+            // Nama file yang sedang diunduh
+            Text(
+              _progressMessage,
+              style: const TextStyle(color: Colors.grey, fontSize: 12),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
             const Text(
               'Hanya mengunduh game ini, hemat kuota!',
               style: TextStyle(color: Colors.green, fontSize: 12),
