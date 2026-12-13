@@ -1,9 +1,9 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:archive/archive_io.dart';
 import '../api_service.dart';
 
 class MiniGamesScreen extends StatefulWidget {
@@ -82,13 +82,11 @@ class GamePlayerScreen extends StatefulWidget {
 class _GamePlayerScreenState extends State<GamePlayerScreen> {
   late final WebViewController _controller;
   
-  // State untuk Progress
+  // State UI
   bool _isInitializing = true;
   bool _isDownloading = false;
-  bool _isExtracting = false;
-  double _downloadProgress = 0.0;
   String _statusMessage = 'Menyiapkan...';
-  String _speedMessage = '';
+  String _progressMessage = '';
 
   @override
   void initState() {
@@ -100,7 +98,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         NavigationDelegate(
           onPageFinished: (String url) {
             if (mounted) setState(() => _isInitializing = false);
-            // Paksa fokus ke canvas untuk Ruffle/Game HTML5
+            // Auto-focus canvas
             _controller.runJavaScript('''
               setTimeout(function() {
                 var canvas = document.querySelector('canvas');
@@ -116,104 +114,79 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
 
   Future<void> _initGame() async {
     final dir = await getApplicationDocumentsDirectory();
-    final gameDir = Directory('${dir.path}/games');
-    final extractedFolder = Directory('${gameDir.path}/HTML-Games-V2-main');
-    
-    // Pastikan folder utama ada
-    if (!await gameDir.exists()) await gameDir.create(recursive: true);
+    final folderName = widget.game['title'].toString();
+    final gameFolder = Directory('${dir.path}/games/$folderName');
+    final indexFile = File('${gameFolder.path}/index.html');
 
-    // Cek apakah file ZIP atau folder hasil ekstrak sudah ada
-    if (await extractedFolder.exists()) {
-      // Folder sudah ada, langsung load game
-      await _loadLocalGame(gameDir);
+    if (await indexFile.exists()) {
+      // Game sudah ada di HP
+      await _loadLocalGame(indexFile.path);
     } else {
-      // Belum ada, paksa unduh ZIP
-      await _downloadAndExtractZip(gameDir);
+      // Game belum ada, download khusus game ini
+      await _downloadSpecificGame(folderName, gameFolder);
     }
   }
 
-  Future<void> _downloadAndExtractZip(Directory gameDir) async {
+  // ==========================================
+  // FUNGSI DOWNLOAD PER GAME (GitHub API)
+  // ==========================================
+  Future<void> _downloadSpecificGame(String folderName, Directory gameFolder) async {
     setState(() {
       _isDownloading = true;
-      _statusMessage = 'Mengunduh Paket Game...';
+      _statusMessage = 'Mengunduh Game...';
+      _progressMessage = 'Menghubungi server...';
     });
 
-    final String repoZipUrl = "https://github.com/tw31122007/HTML-Games-V2/archive/refs/heads/main.zip";
-    final zipPath = '${gameDir.path}/games.zip';
-    final zipFile = File(zipPath);
-
     try {
-      final client = http.Client();
-      final request = http.Request('GET', Uri.parse(repoZipUrl));
-      final response = await client.send(request);
+      // Ambil daftar file di folder game tersebut
+      final apiUrl = 'https://api.github.com/repos/tw31122007/HTML-Games-V2/contents/$folderName';
+      final res = await http.get(Uri.parse(apiUrl));
 
-      if (response.statusCode != 200) throw Exception("Server merespons: ${response.statusCode}");
+      if (res.statusCode != 200) {
+        throw Exception("Folder game tidak ditemukan di server.");
+      }
 
-      final contentLength = response.contentLength ?? 0;
-      int receivedBytes = 0;
-      final startTime = DateTime.now();
+      final List<dynamic> files = jsonDecode(res.body);
+      
+      // Hitung total file (termasuk subfolder jika ada)
+      int totalFiles = files.where((f) => f['type'] == 'file').length;
+      int downloadedFiles = 0;
 
-      final sink = zipFile.openWrite();
+      if (totalFiles == 0) throw Exception("Game tidak memiliki file.");
 
-      // Stream download untuk progress bar
-      await for (final chunk in response.stream) {
-        sink.add(chunk);
-        receivedBytes += chunk.length;
-        
-        // Hitung progress & kecepatan
-        final elapsed = DateTime.now().difference(startTime).inSeconds;
-        final speedMBps = elapsed > 0 ? (receivedBytes / 1024 / 1024) / elapsed : 0.0;
+      if (!await gameFolder.exists()) await gameFolder.create(recursive: true);
 
-        if (contentLength > 0 && mounted) {
+      // Loop dan unduh setiap file
+      for (var fileData in files) {
+        if (fileData['type'] == 'file') {
+          final downloadUrl = fileData['download_url'];
+          final fileName = fileData['name'];
+          
           setState(() {
-            _downloadProgress = receivedBytes / contentLength;
-            _speedMessage = '${(receivedBytes / 1024 / 1024).toStringAsFixed(1)} MB / ${(contentLength / 1024 / 1024).toStringAsFixed(1)} MB (${speedMBps.toStringAsFixed(1)} MB/s)';
+            _progressMessage = 'Mengunduh $fileName ($downloadedFiles/$totalFiles)';
           });
+
+          final fileRes = await http.get(Uri.parse(downloadUrl));
+          if (fileRes.statusCode == 200) {
+            final file = File('${gameFolder.path}/$fileName');
+            await file.writeAsBytes(fileRes.bodyBytes);
+            downloadedFiles++;
+          }
         }
       }
-      await sink.close();
-      client.close();
 
-      // Mulai ekstraksi
       setState(() {
         _isDownloading = false;
-        _isExtracting = true;
-        _statusMessage = 'Mengekstrak 330+ Game...';
-      });
-
-      // Beri jeda UI sebentar sebelum proses berat
-      await Future.delayed(const Duration(milliseconds: 500));
-
-      final bytes = await zipFile.readAsBytes();
-      final archive = ZipDecoder().decodeBytes(bytes);
-
-      for (final file in archive) {
-        final filename = file.name;
-        if (file.isFile) {
-          final data = file.content as List<int>;
-          final outFile = File('${gameDir.path}/$filename');
-          await outFile.create(recursive: true);
-          await outFile.writeAsBytes(data);
-        } else {
-          await Directory('${gameDir.path}/$filename').create(recursive: true);
-        }
-      }
-
-      // Hapus ZIP setelah ekstrak selesai
-      await zipFile.delete();
-
-      setState(() {
-        _isExtracting = false;
         _statusMessage = 'Memuat Game...';
       });
-      
-      await _loadLocalGame(gameDir);
+
+      // Buka game
+      await _loadLocalGame('${gameFolder.path}/index.html');
 
     } catch (e) {
       if (mounted) {
         setState(() {
           _isDownloading = false;
-          _isExtracting = false;
           _statusMessage = 'Gagal: $e';
         });
         ScaffoldMessenger.of(context).showSnackBar(
@@ -221,7 +194,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
             content: Text('❌ Gagal download: $e'),
             action: SnackBarAction(label: 'Coba Lagi', onPressed: () {
               setState(() => _statusMessage = 'Menyiapkan...');
-              _downloadAndExtractZip(gameDir);
+              _downloadSpecificGame(folderName, gameFolder);
             }),
           ),
         );
@@ -229,26 +202,22 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
     }
   }
 
-  Future<void> _loadLocalGame(Directory gameDir) async {
-    // Ambil nama folder PERSIS dari database (harus sama dengan GitHub)
-    final gameFolderName = widget.game['title'].toString();
-    final localPath = '${gameDir.path}/HTML-Games-V2-main/$gameFolderName/index.html';
-    
-    final file = File(localPath);
+  Future<void> _loadLocalGame(String filePath) async {
+    final file = File(filePath);
     if (await file.exists()) {
-      await _controller.loadFile(localPath);
+      await _controller.loadFile(filePath);
     } else {
       if (mounted) {
         setState(() {
           _isInitializing = false;
-          _statusMessage = 'Folder game "$gameFolderName" tidak ditemukan di dalam paket.';
+          _statusMessage = 'File index.html tidak ditemukan.';
         });
       }
     }
   }
 
   // ==========================================
-  // UI PROGRESS BAR YANG KEREN
+  // UI DOWNLOAD YANG JELAS (TIDAK STUCK)
   // ==========================================
   Widget _buildLoadingUI() {
     return Container(
@@ -257,15 +226,13 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Ikon Animasi
           Icon(
-            _isDownloading ? Icons.cloud_download : (_isExtracting ? Icons.folder_zip : Icons.sports_esports),
+            _isDownloading ? Icons.cloud_download : Icons.sports_esports,
             size: 80,
             color: const Color(0xFFE53935),
           ),
           const SizedBox(height: 24),
           
-          // Teks Status
           Text(
             _statusMessage,
             style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
@@ -273,31 +240,28 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Progress Bar (Hanya muncul saat download)
+          // Progress Bar: Hanya muncul jika sedang download
           if (_isDownloading) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: LinearProgressIndicator(
-                value: _downloadProgress,
-                backgroundColor: Colors.grey[800],
-                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE53935)),
+              // Gunakan Indeterminate Progress Bar (animasi berjalan) 
+              // karena kita tidak tahu total ukuran byte, hanya jumlah file
+              child: const LinearProgressIndicator(
+                backgroundColor: Colors.grey,
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFE53935)),
                 minHeight: 20,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
-              '${(_downloadProgress * 100).toStringAsFixed(1)}%',
-              style: const TextStyle(color: Color(0xFFE53935), fontSize: 24, fontWeight: FontWeight.bold),
+              _progressMessage,
+              style: const TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            Text(
-              _speedMessage,
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
+            const Text(
+              'Hanya mengunduh game ini, hemat kuota!',
+              style: TextStyle(color: Colors.green, fontSize: 12),
             ),
-          ] else if (_isExtracting) ...[
-             const CircularProgressIndicator(color: Colors.white70),
-             const SizedBox(height: 16),
-             const Text('Jangan tutup aplikasi...', style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic)),
           ],
         ],
       ),
@@ -312,8 +276,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         backgroundColor: const Color(0xFF121212),
         foregroundColor: Colors.white,
       ),
-      // Jika masih inisialisasi/download/ekstrak, tampilkan UI Progress
-      body: _isInitializing || _isDownloading || _isExtracting
+      body: _isInitializing || _isDownloading
           ? _buildLoadingUI()
           : WebViewWidget(controller: _controller),
     );
