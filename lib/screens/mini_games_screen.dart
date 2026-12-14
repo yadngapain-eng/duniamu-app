@@ -1,13 +1,14 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../api_service.dart';
 
 // ==========================================
-// SERVER HTTP LOKAL UNTUK MEMUAT FILE GAME
+// SERVER HTTP LOKAL
 // ==========================================
 class LocalGameServer {
   static HttpServer? _server;
@@ -29,13 +30,20 @@ class LocalGameServer {
     _server!.listen((HttpRequest request) async {
       try {
         final path = request.uri.path.startsWith('/') ? request.uri.path.substring(1) : request.uri.path;
-        final file = File('${gameDir.path}/$path');
         
-        if (await file.exists()) {
-          request.response.headers.contentType = _getContentType(path);
-          await request.response.addStream(file.openRead());
+        // Sajikan Ruffle.js lokal jika diminta
+        if (path == 'ruffle.js') {
+          final ruffleData = await rootBundle.load('assets/ruffle.js');
+          request.response.headers.contentType = ContentType('application', 'javascript');
+          await request.response.addStream(Stream.value(ruffleData.buffer.asUint8List()));
         } else {
-          request.response.statusCode = 404;
+          final file = File('${gameDir.path}/$path');
+          if (await file.exists()) {
+            request.response.headers.contentType = _getContentType(path);
+            await request.response.addStream(file.openRead());
+          } else {
+            request.response.statusCode = 404;
+          }
         }
       } catch (e) {
         request.response.statusCode = 500;
@@ -55,8 +63,6 @@ class LocalGameServer {
     if (path.endsWith('.jpg') || path.endsWith('.jpeg')) return ContentType('image', 'jpeg');
     if (path.endsWith('.swf')) return ContentType('application', 'x-shockwave-flash');
     if (path.endsWith('.wasm')) return ContentType('application', 'wasm');
-    if (path.endsWith('.mp3')) return ContentType('audio', 'mpeg');
-    if (path.endsWith('.ogg')) return ContentType('audio', 'ogg');
     return ContentType.binary;
   }
 }
@@ -82,7 +88,7 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> {
 
   Future<void> _loadGames() async {
     setState(() => _isLoading = true);
-    final res = await ApiService.get('/games');
+    final res = await ApiService.get(ApiService.getEndpoint('games'));
     if (mounted) {
       setState(() {
         if (res['ok'] == true) {
@@ -148,7 +154,7 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> {
 }
 
 // ==========================================
-// HALAMAN PEMUTAR GAME (DENGAN LOCALHOST)
+// HALAMAN PEMUTAR GAME
 // ==========================================
 class GamePlayerScreen extends StatefulWidget {
   final Map<String, dynamic> game;
@@ -176,6 +182,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         NavigationDelegate(
           onPageFinished: (String url) {
             if (mounted) setState(() => _isInitializing = false);
+            // Auto-focus canvas
             _controller.runJavaScript('''
               setTimeout(function() {
                 var canvas = document.querySelector('canvas');
@@ -192,18 +199,17 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   Future<void> _initGame() async {
     final dir = await getApplicationDocumentsDirectory();
     final gameName = widget.game['title'].toString();
-    
-    // Cek apakah game sudah ada di HP (file tunggal)
-    final singleFile = File('${dir.path}/games/$gameName/index.html');
-    
-    if (await singleFile.exists()) {
+    final gameFolder = Directory('${dir.path}/games/$gameName');
+    final indexFile = File('${gameFolder.path}/index.html');
+
+    if (await indexFile.exists()) {
       await _loadGameFromLocalhost(gameName);
     } else {
-      await _downloadGame(gameName);
+      await _downloadGame(gameName, gameFolder);
     }
   }
 
-  Future<void> _downloadGame(String gameName) async {
+  Future<void> _downloadGame(String gameName, Directory gameFolder) async {
     setState(() {
       _isDownloading = true;
       _statusMessage = 'Mengunduh Game $gameName...';
@@ -211,21 +217,11 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
     });
 
     try {
-      // ==========================================
-      // LOGIKA BARU: Cek tipe game (File Tunggal / Folder)
-      // ==========================================
-      
-      // 1. Coba cek apakah ini file tunggal (.html)
-      // URL di database: https://raw.githubusercontent.com/.../nama-game.html
       final gameUrl = widget.game['url'];
       
-      // Cek apakah URL menunjuk ke file .html langsung
+      // Deteksi apakah file tunggal atau folder
       if (gameUrl.endsWith('.html')) {
-        // ==========================================
-        // KASUS 1: GAME FILE TUNGGAL (seperti repo yadngapain-eng)
-        // ==========================================
-        print("Mendeteksi game file tunggal: $gameUrl");
-        
+        // File tunggal
         setState(() {
           _progressMessage = 'Mengunduh file game...';
           _downloadProgress = 0.5;
@@ -234,47 +230,37 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         final res = await http.get(Uri.parse(gameUrl));
         if (res.statusCode != 200) throw Exception("Gagal download (HTTP ${res.statusCode})");
 
-        // Buat folder game_name/index.html
-        final dir = await getApplicationDocumentsDirectory();
-        final gameFolder = Directory('${dir.path}/games/$gameName');
         if (!await gameFolder.exists()) await gameFolder.create(recursive: true);
-        
         final file = File('${gameFolder.path}/index.html');
         await file.writeAsBytes(res.bodyBytes);
-
         setState(() => _downloadProgress = 1.0);
-
       } else {
-        // ==========================================
-        // KASUS 2: GAME FOLDER (seperti repo tw31122007)
-        // ==========================================
-        print("Mendeteksi game folder: $gameUrl");
+        // Folder
+        final owner = ApiService.getBusiness('game_repo_owner', fallback: 'yadngapain-eng');
+        final repoName = ApiService.getBusiness('game_repo_name', fallback: 'Offline-HTML-Games-Pack');
+        final branch = ApiService.getBusiness('game_repo_branch', fallback: 'master');
         
-        final treeUrl = 'https://api.github.com/repos/tw31122007/HTML-Games-V2/git/trees/main?recursive=1';
+        final treeUrl = 'https://api.github.com/repos/$owner/$repoName/git/trees/$branch?recursive=1';
         final treeRes = await http.get(Uri.parse(treeUrl));
-        
         if (treeRes.statusCode != 200) throw Exception("Gagal mengambil struktur folder.");
 
         final treeData = jsonDecode(treeRes.body);
         final List<dynamic> allFiles = treeData['tree'];
-        
         final gameFiles = allFiles.where((file) => 
           file['type'] == 'blob' && 
           file['path'].startsWith('$gameName/')
         ).toList();
 
-        if (gameFiles.isEmpty) throw Exception("Folder game tidak ditemukan di server.");
+        if (gameFiles.isEmpty) throw Exception("Folder game tidak ditemukan.");
 
         int totalFiles = gameFiles.length;
         int downloadedFiles = 0;
 
-        final dir = await getApplicationDocumentsDirectory();
-        final gameFolder = Directory('${dir.path}/games/$gameName');
         if (!await gameFolder.exists()) await gameFolder.create(recursive: true);
 
         for (var file in gameFiles) {
           final filePath = file['path'];
-          final downloadUrl = 'https://raw.githubusercontent.com/tw31122007/HTML-Games-V2/main/$filePath';
+          final downloadUrl = 'https://raw.githubusercontent.com/$owner/$repoName/$branch/$filePath';
           final shortName = filePath.split('/').last;
 
           setState(() {
@@ -306,15 +292,6 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
           _isDownloading = false;
           _statusMessage = 'Gagal: $e';
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('❌ Gagal download: $e'),
-            action: SnackBarAction(label: 'Coba Lagi', onPressed: () {
-              setState(() => _statusMessage = 'Menyiapkan...');
-              _downloadGame(gameName);
-            }),
-          ),
-        );
       }
     }
   }
@@ -323,7 +300,26 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
     try {
       final serverUrl = await LocalGameServer.start();
       final gameUrl = '$serverUrl/$gameName/index.html';
+      
+      // Injeksi Ruffle lokal jika file HTML mengandung 'swf'
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/games/$gameName/index.html');
+      
+      if (await file.exists()) {
+        String htmlContent = await file.readAsString();
+        
+        // Cek apakah game menggunakan SWF
+        if (htmlContent.toLowerCase().contains('.swf') || htmlContent.toLowerCase().contains('ruffle')) {
+          // Suntikkan Ruffle.js lokal sebelum tag </head>
+          if (!htmlContent.contains('ruffle.js')) {
+            htmlContent = htmlContent.replace('</head>', '<script src="/ruffle.js"></script></head>');
+            await file.writeAsString(htmlContent);
+          }
+        }
+      }
+      
       await _controller.loadRequest(Uri.parse(gameUrl));
+      
     } catch (e) {
       if (mounted) {
         setState(() {
