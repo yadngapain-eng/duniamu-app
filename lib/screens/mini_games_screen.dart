@@ -312,7 +312,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         if (htmlContent.toLowerCase().contains('.swf') || htmlContent.toLowerCase().contains('ruffle')) {
           // Suntikkan Ruffle.js lokal sebelum tag </head>
           if (!htmlContent.contains('ruffle.js')) {
-            htmlContent = htmlContent.replace('</head>', '<script src="/ruffle.js"></script></head>');
+            htmlContent = htmlContent.replaceAll('</head>', '<script src="/ruffle.js"></script></head>');
             await file.writeAsString(htmlContent);
           }
         }
