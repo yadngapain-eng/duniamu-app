@@ -7,6 +7,8 @@ environment:
   sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
+  webview_flutter_android: ^3.16.0
+  universal_gamepad: ^1.5.8
   webview_flutter: ^4.5.0
   archive: ^3.4.9
   path_provider: ^2.1.2
@@ -27,4 +29,5 @@ dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/gamepad_bridge.js
     - assets/ruffle.js
