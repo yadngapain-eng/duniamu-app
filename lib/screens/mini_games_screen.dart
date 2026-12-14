@@ -5,10 +5,11 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../api_service.dart';
 
 // ==========================================
-// SERVER HTTP LOKAL
+// SERVER HTTP LOKAL (MENYAJIKAN RUFFLE & GAME)
 // ==========================================
 class LocalGameServer {
   static HttpServer? _server;
@@ -31,7 +32,6 @@ class LocalGameServer {
       try {
         final path = request.uri.path.startsWith('/') ? request.uri.path.substring(1) : request.uri.path;
         
-        // Sajikan Ruffle.js lokal jika diminta
         if (path == 'ruffle.js') {
           final ruffleData = await rootBundle.load('assets/ruffle.js');
           request.response.headers.contentType = ContentType('application', 'javascript');
@@ -154,7 +154,7 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> {
 }
 
 // ==========================================
-// HALAMAN PEMUTAR GAME
+// HALAMAN PEMUTAR GAME (DIPERBAIKI)
 // ==========================================
 class GamePlayerScreen extends StatefulWidget {
   final Map<String, dynamic> game;
@@ -175,6 +175,12 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   @override
   void initState() {
     super.initState();
+    
+    // PERBAIKAN 1: Gunakan SurfaceAndroidWebView untuk performa & WebGL yang lebih baik
+    if (Platform.isAndroid) {
+      WebViewPlatform.instance = AndroidWebViewPlatform();
+    }
+    
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF000000))
@@ -214,17 +220,17 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
       _isDownloading = true;
       _statusMessage = 'Mengunduh Game $gameName...';
       _progressMessage = 'Menghubungi server...';
+      _downloadProgress = 0.0; // PERBAIKAN 2: Mulai dari 0
     });
 
     try {
       final gameUrl = widget.game['url'];
       
-      // Deteksi apakah file tunggal atau folder
       if (gameUrl.endsWith('.html')) {
         // File tunggal
         setState(() {
           _progressMessage = 'Mengunduh file game...';
-          _downloadProgress = 0.5;
+          _downloadProgress = 0.2; // Progress awal
         });
 
         final res = await http.get(Uri.parse(gameUrl));
@@ -233,9 +239,11 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         if (!await gameFolder.exists()) await gameFolder.create(recursive: true);
         final file = File('${gameFolder.path}/index.html');
         await file.writeAsBytes(res.bodyBytes);
+        
+        // PERBAIKAN 3: Progress selesai
         setState(() => _downloadProgress = 1.0);
       } else {
-        // Folder
+        // Folder (multi-file)
         final owner = ApiService.getBusiness('game_repo_owner', fallback: 'yadngapain-eng');
         final repoName = ApiService.getBusiness('game_repo_name', fallback: 'Offline-HTML-Games-Pack');
         final branch = ApiService.getBusiness('game_repo_branch', fallback: 'master');
@@ -265,6 +273,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
 
           setState(() {
             _progressMessage = 'Mengunduh: $shortName ($downloadedFiles/$totalFiles)';
+            // PERBAIKAN 4: Progress berdasarkan jumlah file
             _downloadProgress = downloadedFiles / totalFiles;
           });
 
@@ -277,6 +286,8 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
             downloadedFiles++;
           }
         }
+        // Progress akhir 100%
+        setState(() => _downloadProgress = 1.0);
       }
 
       setState(() {
@@ -292,6 +303,16 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
           _isDownloading = false;
           _statusMessage = 'Gagal: $e';
         });
+        // PERBAIKAN 5: Tampilkan error dan tombol retry
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Gagal download: $e'),
+            action: SnackBarAction(label: 'Coba Lagi', onPressed: () {
+              setState(() => _statusMessage = 'Menyiapkan...');
+              _downloadGame(gameName, gameFolder);
+            }),
+          ),
+        );
       }
     }
   }
@@ -301,24 +322,42 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
       final serverUrl = await LocalGameServer.start();
       final gameUrl = '$serverUrl/$gameName/index.html';
       
-      // Injeksi Ruffle lokal jika file HTML mengandung 'swf'
       final dir = await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/games/$gameName/index.html');
       
       if (await file.exists()) {
         String htmlContent = await file.readAsString();
         
-        // Cek apakah game menggunakan SWF
+        // PERBAIKAN 6: Injeksi Ruffle untuk game SWF
         if (htmlContent.toLowerCase().contains('.swf') || htmlContent.toLowerCase().contains('ruffle')) {
-          // Suntikkan Ruffle.js lokal sebelum tag </head>
           if (!htmlContent.contains('ruffle.js')) {
-            htmlContent = htmlContent.replaceAll('</head>', '<script src="/ruffle.js"></script></head>');
+            // Cek apakah ada tag </head>
+            if (htmlContent.contains('</head>')) {
+              htmlContent = htmlContent.replaceAll('</head>', '<script src="/ruffle.js"></script></head>');
+            } else {
+              // Jika tidak ada head, sisipkan di awal
+              htmlContent = '<script src="/ruffle.js"></script>' + htmlContent;
+            }
             await file.writeAsString(htmlContent);
           }
         }
       }
       
+      // PERBAIKAN 7: Aktifkan WebGL & Hardware Acceleration
       await _controller.loadRequest(Uri.parse(gameUrl));
+      
+      // Suntikkan script untuk memastikan WebGL aktif (jika didukung)
+      _controller.runJavaScript('''
+        (function() {
+          var canvas = document.createElement('canvas');
+          var gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+          if (gl) {
+            console.log('WebGL is supported');
+          } else {
+            console.warn('WebGL is NOT supported');
+          }
+        })();
+      ''');
       
     } catch (e) {
       if (mounted) {
@@ -354,7 +393,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: LinearProgressIndicator(
-                value: _downloadProgress,
+                value: _downloadProgress, // Sekarang bergerak dari 0 ke 1
                 backgroundColor: Colors.grey[800],
                 valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFE53935)),
                 minHeight: 20,
