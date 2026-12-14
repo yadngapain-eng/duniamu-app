@@ -16,14 +16,24 @@ class _WalletScreenState extends State<WalletScreen> {
   final _accountCtrl = TextEditingController();
   String _method = 'DANA';
 
+  // Business Logic dari API
+  int _minWithdraw = 5000;
+  int _coinPerRupiah = 10;
+
   @override
   void initState() {
     super.initState();
+    _loadBusinessConfig();
     loadProfile();
   }
 
+  void _loadBusinessConfig() {
+    _minWithdraw = ApiService.getBusinessInt('min_withdraw_coin', fallback: 5000);
+    _coinPerRupiah = ApiService.getBusinessInt('coin_per_rupiah', fallback: 10);
+  }
+
   Future<void> loadProfile() async {
-    final data = await ApiService.get('/user/me');
+    final data = await ApiService.get(ApiService.getEndpoint('user_me'));
     if (!mounted) return;
     setState(() {
       final c = data['ok'] == true ? data['user']['coin'] : 0;
@@ -35,11 +45,11 @@ class _WalletScreenState extends State<WalletScreen> {
   void tontonIklan() {
     AdService.showRewardedAd(
       onRewarded: () async {
-        final data = await ApiService.post('/reward/iklan', {});
+        final data = await ApiService.post(ApiService.getEndpoint('reward'), {});
         if (!mounted) return;
         if (data['ok'] == true) {
           final added = data['added']?.toString() ?? '0';
-          final rp = ((int.tryParse(added) ?? 0) / 10).toStringAsFixed(1);
+          final rp = ((int.tryParse(added) ?? 0) / _coinPerRupiah).toStringAsFixed(1);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('🩸 Persembahan diterima: +$added Koin (Rp $rp)')),
           );
@@ -53,9 +63,9 @@ class _WalletScreenState extends State<WalletScreen> {
     final amount = int.tryParse(_amountCtrl.text) ?? 0;
     final account = _accountCtrl.text.trim();
 
-    if (amount < 5000) {
+    if (amount < _minWithdraw) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('⚰️ Nyawa tidak cukup. Minimal 5.000 Koin (Rp 500)')),
+        SnackBar(content: Text('⚰️ Minimal $_minWithdraw Koin (Rp ${(_minWithdraw / _coinPerRupiah).toStringAsFixed(0)})')),
       );
       return;
     }
@@ -66,7 +76,7 @@ class _WalletScreenState extends State<WalletScreen> {
       return;
     }
 
-    final data = await ApiService.post('/withdraw', {
+    final data = await ApiService.post(ApiService.getEndpoint('withdraw'), {
       'amount': amount,
       'method': _method,
       'account': account,
@@ -88,7 +98,7 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   String _formatRupiah(int c) {
-    final rp = c / 10;
+    final rp = c / _coinPerRupiah;
     return rp >= 1 ? 'Rp ${rp.toStringAsFixed(1)}' : 'Rp ${rp.toStringAsFixed(2)}';
   }
 
@@ -114,9 +124,8 @@ class _WalletScreenState extends State<WalletScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [Colors.grey[900]!, Colors.grey[800]!]),
+                gradient: const LinearGradient(colors: [Color(0xFF1A1A1A), Color(0xFF000000)]),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
               ),
               child: Column(
                 children: [
@@ -124,7 +133,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   Text('$coin', style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.bold)),
                   Text('≈ ${_formatRupiah(coin)}', style: const TextStyle(color: Colors.amber, fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
-                  const Text('10 Koin = Rp 1', style: TextStyle(color: Colors.white38, fontSize: 11)),
+                  Text('$_coinPerRupiah Koin = Rp 1', style: const TextStyle(color: Colors.white38, fontSize: 11)),
                 ],
               ),
             ),
@@ -132,7 +141,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ElevatedButton.icon(
               onPressed: tontonIklan,
               icon: const Icon(Icons.play_circle),
-              label: const Text('Tonton Iklan (+5 - 30 Koin)'),
+              label: Text('Tonton Iklan (+${ApiService.getBusinessInt('ad_reward_min', fallback: 5)} - ${ApiService.getBusinessInt('ad_reward_max', fallback: 30)} Koin)'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.amber,
                 foregroundColor: Colors.black,
@@ -142,8 +151,7 @@ class _WalletScreenState extends State<WalletScreen> {
             ),
             const SizedBox(height: 32),
             const Align(alignment: Alignment.centerLeft, child: Text('Tarik Dana', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-            const SizedBox(height: 4),
-            const Align(alignment: Alignment.centerLeft, child: Text('Minimal 5.000 Koin = Rp 500', style: TextStyle(fontSize: 12, color: Colors.grey))),
+            Align(alignment: Alignment.centerLeft, child: Text('Minimal $_minWithdraw Koin = Rp ${(_minWithdraw / _coinPerRupiah).toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, color: Colors.grey))),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: _method,
@@ -161,7 +169,7 @@ class _WalletScreenState extends State<WalletScreen> {
             TextField(
               controller: _amountCtrl,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: 'Jumlah Koin (Min 5.000)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
+              decoration: InputDecoration(labelText: 'Jumlah Koin (Min $_minWithdraw)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
             ),
             const SizedBox(height: 16),
             ElevatedButton(
