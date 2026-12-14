@@ -25,8 +25,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> loadData() async {
     setState(() { isLoading = true; errorMsg = null; });
     try {
-      final resNovels = await ApiService.get('/novels');
-      final resUser = await ApiService.get('/user/me');
+      final resNovels = await ApiService.get(ApiService.getEndpoint('novels'));
+      final resUser = await ApiService.get(ApiService.getEndpoint('user_me'));
       if (!mounted) return;
       if (resNovels['ok'] == true) {
         setState(() {
@@ -36,27 +36,27 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       } else {
         setState(() {
-          // Error dari ApiService sudah berupa pesan horor
-          errorMsg = resNovels['error']?.toString() ?? 'Portal menuju Duniamu tertutup oleh kabut gaib.';
+          errorMsg = resNovels['error']?.toString() ?? 'Gagal memuat data.';
           isLoading = false;
         });
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() { errorMsg = 'Sinyal terputus... Kabut gaib menghalangi pandanganmu. Pastikan kau terhubung ke internet, atau arsip terkutuk ini akan tetap terkunci.'; isLoading = false; });
+      setState(() { errorMsg = 'Sinyal terputus...'; isLoading = false; });
     }
   }
 
   Future<void> checkIn() async {
-    final res = await ApiService.post('/checkin', {});
+    final res = await ApiService.post(ApiService.getEndpoint('checkin'), {});
     if (!mounted) return;
     if (res['ok'] == true) {
       final added = res['added']?.toString() ?? '0';
-      final rp = ((int.tryParse(added) ?? 0) / 10).toStringAsFixed(1);
+      final coinPerRp = ApiService.getBusinessInt('coin_per_rupiah', fallback: 10);
+      final rp = ((int.tryParse(added) ?? 0) / coinPerRp).toStringAsFixed(1);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('🩸 Darah mengalir! +$added Koin (Rp $rp)')));
       loadData();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 ${res['error']?.toString() ?? 'Kegelapan sudah menguncimu'}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('💀 ${res['error']?.toString() ?? 'Gagal Check-in'}')));
     }
   }
 
@@ -95,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF8B0000), Color(0xFF1A1A1A)]),
+                    gradient: const LinearGradient(colors: [Color(0xFFFF5E3A), Color(0xFFFF8A65)]),
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: const Column(
@@ -114,22 +114,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1E1E1E),
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE53935), width: 1.5),
+                        border: Border.all(color: const Color(0xFFFF5E3A), width: 2),
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.calendar_today, color: Color(0xFFE53935)),
+                          Icon(Icons.calendar_today, color: Color(0xFFFF5E3A)),
                           SizedBox(width: 12),
-                          Expanded(child: Text('Klaim Koin Harian', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white))),
+                          Expanded(child: Text('Klaim Koin Harian', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                           Icon(Icons.chevron_right, color: Colors.grey),
                         ],
                       ),
                     ),
                   ),
                 const SizedBox(height: 24),
-                const Text('Kutukan Terpopuler', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text('Populer Hari Ini', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 if (isLoading)
                   GridView.builder(
@@ -138,8 +138,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.65, crossAxisSpacing: 16, mainAxisSpacing: 16),
                     itemCount: 4,
                     itemBuilder: (_, __) => Shimmer.fromColors(
-                      baseColor: Colors.grey[800]!,
-                      highlightColor: Colors.grey[700]!,
+                      baseColor: Colors.grey[300]!,
+                      highlightColor: Colors.grey[100]!,
                       child: Container(decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16))),
                     ),
                   )
@@ -149,19 +149,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     alignment: Alignment.center,
                     child: Column(
                       children: [
-                        const Icon(Icons.signal_wifi_connected_no_internet_4, size: 72, color: Colors.redAccent),
+                        const Icon(Icons.wifi_off, size: 64, color: Colors.grey),
                         const SizedBox(height: 16),
-                        Text(
-                          errorMsg!,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.redAccent, fontSize: 14, fontStyle: FontStyle.italic, height: 1.5),
-                        ),
-                        const SizedBox(height: 24),
-                        ElevatedButton(
-                          onPressed: loadData,
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE53935), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                          child: const Text('Buka Portal Kembali', style: TextStyle(fontWeight: FontWeight.bold)),
-                        ),
+                        Text(errorMsg!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+                        const SizedBox(height: 16),
+                        ElevatedButton(onPressed: loadData, child: const Text('Coba Lagi')),
                       ],
                     ),
                   )
