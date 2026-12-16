@@ -314,13 +314,6 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
               cat: 'GAME',
             );
           },
-          onReceivedHttpError: (WebResourceRequest req, WebResourceResponse res) {
-            final logger = DebugLogger();
-            logger.error(
-              'WEBVIEW_HTTP_${res.statusCode}: ${req.uri}',
-              cat: 'GAME',
-            );
-          },
           onPageFinished: (String url) {
             if (mounted) setState(() => _isInitializing = false);
             // Auto-focus canvas
