@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_geckoview/webview_flutter_geckoview.dart';
+import 'dart:io' show Platform;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'screens/home_screen.dart';
@@ -11,6 +14,9 @@ import 'floating_log.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isAndroid) {
+    WebViewPlatform.instance = GeckoWebViewPlatform();
+  }
   AdService.init();
   runApp(const DuniamuApp());
 }
