@@ -164,3 +164,74 @@
   // 6. Report ready
   send("INFO", "Game JS bridge ready: " + document.title);
 })();
+
+
+// ===== FRAME HEARTBEAT =====
+(function(){
+  if (window.__duniamuHeartbeatReady) return;
+  window.__duniamuHeartbeatReady = true;
+
+  function send(level, message, extra) {
+    try {
+      if (window.DuniaLog && window.DuniaLog.postMessage) {
+        window.DuniaLog.postMessage(JSON.stringify({
+          level: level,
+          message: String(message).substring(0, 1000),
+          extra: extra ? String(extra).substring(0, 300) : ""
+        }));
+      }
+    } catch (e) {}
+  }
+
+  // 1. DOM_READY
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(function(){
+      send("INFO", "DOM_READY", "body_children=" + (document.body ? document.body.children.length : 0));
+    }, 200);
+  } else {
+    window.addEventListener('DOMContentLoaded', function(){
+      send("INFO", "DOM_READY", "body_children=" + (document.body ? document.body.children.length : 0));
+    });
+  }
+
+  // 2. First frame + regular heartbeat via RAF
+  var firstFrameSent = false;
+  var frameCount = 0;
+  var startTime = Date.now();
+  var lastHeartbeat = 0;
+  var origRAF = window.requestAnimationFrame;
+
+  window.requestAnimationFrame = function(cb) {
+    return origRAF.call(window, function(t) {
+      frameCount++;
+      if (!firstFrameSent) {
+        firstFrameSent = true;
+        var canvas = document.querySelector('canvas');
+        var cw = canvas ? canvas.width : 0;
+        var ch = canvas ? canvas.height : 0;
+        send("INFO", "FIRST_FRAME", 
+             "canvas=" + (canvas ? cw + "x" + ch : "none") + 
+             " body_children=" + (document.body ? document.body.children.length : 0));
+      }
+      var now = Date.now();
+      if (now - lastHeartbeat > 3000) {
+        lastHeartbeat = now;
+        var elapsed = (now - startTime) / 1000;
+        var fps = elapsed > 0 ? (frameCount / elapsed).toFixed(1) : "0";
+        send("DEBUG", "FRAME_HEARTBEAT", "fps=" + fps + " frames=" + frameCount);
+      }
+      try { cb(t); } catch (e) { send("ERROR", "RAF_CALLBACK_ERR: " + e.message); throw e; }
+    });
+  };
+
+  // 3. Also send heartbeat via setInterval (untuk game yang tidak pakai RAF)
+  setInterval(function(){
+    var now = Date.now();
+    if (now - lastHeartbeat > 3000) {
+      lastHeartbeat = now;
+      var elapsed = (now - startTime) / 1000;
+      send("DEBUG", "TIMER_HEARTBEAT",
+           "elapsed=" + elapsed.toFixed(1) + "s frames=" + frameCount);
+    }
+  }, 5000);
+})();
