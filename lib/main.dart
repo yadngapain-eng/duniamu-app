@@ -7,6 +7,7 @@ import 'screens/wallet_screen.dart';
 import 'screens/profile_screen.dart';
 import 'ad_service.dart';
 import 'widgets/floating_mining.dart';
+import 'floating_log.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -134,7 +135,8 @@ class _MainScreenState extends State<MainScreen> {
       body: Stack(
         children: [
           _screens[_index],
-          const FloatingMiningWidget(), // Widget melayang di sini
+          const FloatingMiningWidget(),
+          const FloatingLog(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
