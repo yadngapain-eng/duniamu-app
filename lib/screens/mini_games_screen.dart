@@ -275,6 +275,29 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF000000))
       ..addJavaScriptChannel(
+        'GameWinBridge',
+        onMessageReceived: (msg) async {
+          try {
+            final data = jsonDecode(msg.message);
+            if (data['event'] == 'GAME_WIN') {
+              final gameName = widget.game['title'] ?? 'unknown';
+              final res = await ApiService.post('/game/reward', {
+                'game_name': gameName,
+                'reason': data['reason'] ?? 'auto',
+              });
+              if (res['ok'] == true) {
+                final added = res['added'] ?? 0;
+                DebugLogger().logSuccess(LogCategory.game,
+                    'Win reward: +$added coin ($gameName)');
+              } else {
+                DebugLogger().logWarn(LogCategory.game,
+                    'Win reward failed: ${res['error']}');
+              }
+            }
+          } catch (e) {}
+        },
+      )
+      ..addJavaScriptChannel(
         'DuniaLog',
         onMessageReceived: (msg) {
           try {
@@ -314,7 +337,11 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
               cat: 'GAME',
             );
           },
-          onPageFinished: (String url) {
+          onPageFinished: (String url) async {
+            try {
+              final js = await rootBundle.loadString('assets/game_win_bridge.js');
+              _controller.runJavaScript(js);
+            } catch (_) {}
             if (mounted) setState(() => _isInitializing = false);
             // Auto-focus canvas
             _controller.runJavaScript('''
