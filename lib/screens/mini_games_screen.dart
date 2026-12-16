@@ -310,7 +310,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
             logger.error(
               'WEBVIEW_RESOURCE_ERR: ${error.description} '
               '(code ${error.errorCode}, type ${error.errorType}) '
-              '${error.failingUrl ?? ""}',
+              '${""}',
               cat: 'GAME',
             );
           },
