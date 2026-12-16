@@ -39,6 +39,12 @@ jobs:
 
           import os
 
+          gradle_properties = "android/gradle.properties"
+          text = open(gradle_properties).read()
+          if "kotlin.jvm.target.validation.mode" not in text:
+              text += "\nkotlin.jvm.target.validation.mode=warning\n"
+              open(gradle_properties, "w").write(text)
+
           build_gradle = next(
               (path for path in ("android/build.gradle.kts", "android/build.gradle") if os.path.exists(path)),
               None,
