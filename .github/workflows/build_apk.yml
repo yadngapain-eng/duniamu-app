@@ -31,45 +31,30 @@ jobs:
       - name: Generate Android
         run: |
           flutter create . --platforms=android --project-name=duniamu_app --org=duniamu.app.com
-          # Fix minSdkVersion untuk flutter_tts
-          # Add Mozilla Maven repo for GeckoView
-    python3 - <<'PYEOF'
-import os
-p = 'android/build.gradle'
-if os.path.exists(p):
-    content = open(p).read()
-    if 'maven.mozilla.org' not in content:
-        # Insert before every 'repositories {' block
-        content = content.replace('google()', 'google()\n        maven { url "https://maven.mozilla.org/maven2/" }')
-        content = content.replace('mavenCentral()', 'mavenCentral()\n        maven { url "https://maven.mozilla.org/maven2/" }')
-        open(p, 'w').write(content)
-        print('Mozilla Maven injected into android/build.gradle')
-    else:
-        print('Mozilla Maven already present')
-else:
-    print('WARNING: android/build.gradle not found yet')
-PYEOF
-    # Ensure GeckoView dependency + Java 17 compat
-    python3 - <<'PYEOF'
-import os, re
-p = 'android/app/build.gradle'
-if os.path.exists(p):
-    c = open(p).read()
-    # Add GeckoView dep if not present
-    if 'org.mozilla.geckoview' not in c:
-        c = c.replace(
-            'implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7',
-            'implementation "org.mozilla.geckoview:geckoview:130.0.20240911111222"\n    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7'
-        )
-        # Fallback: append inside dependencies block
-        if 'org.mozilla.geckoview' not in c:
-            c = re.sub(r'(dependencies\s*\{)', r'\1\n    implementation "org.mozilla.geckoview:geckoview:130.0.20240911111222"', c, count=1)
-    open(p, 'w').write(c)
-    print('GeckoView dependency ensured')
-PYEOF
-    sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' android/app/build.gradle
-          sed -i 's/minSdkVersion 19/minSdkVersion 26/' android/app/build.gradle
-          sed -i 's/minSdkVersion 16/minSdkVersion 26/' android/app/build.gradle
+
+      - name: Configure Android
+        run: |
+          python3 <<'PY'
+          import re
+
+          build_gradle = "android/build.gradle"
+          text = open(build_gradle).read()
+          if "maven.mozilla.org" not in text:
+              text = text.replace("google()", 'google()\n        maven { url "https://maven.mozilla.org/maven2/" }')
+              text = text.replace("mavenCentral()", 'mavenCentral()\n        maven { url "https://maven.mozilla.org/maven2/" }')
+              open(build_gradle, "w").write(text)
+
+          app_gradle = "android/app/build.gradle"
+          text = open(app_gradle).read()
+          text = re.sub(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 26", text)
+          if "compileOptions" not in text:
+              text = text.replace(
+                  "android {\n",
+                  'android {\n    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }\n',
+                  1,
+              )
+          open(app_gradle, "w").write(text)
+          PY
       
       # === INJECT SEMUA PERMISSION ===
       - name: Inject ALL permissions to AndroidManifest
