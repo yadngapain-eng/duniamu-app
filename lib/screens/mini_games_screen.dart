@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../api_service.dart';
+import '../debug_logger.dart';
 
 // ==========================================
 // SERVER HTTP LOKAL (MENYAJIKAN RUFFLE & GAME)
@@ -272,8 +273,47 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF000000))
+      ..addJavaScriptChannel(
+        'DuniaLog',
+        onMessageReceived: (msg) {
+          try {
+            final logger = DebugLogger();
+            final data = jsonDecode(msg.message) as Map<String, dynamic>;
+            final level = (data['level'] ?? 'INFO').toString();
+            final message = (data['message'] ?? '').toString();
+            final extra = (data['extra'] ?? '').toString();
+            final url = (data['url'] ?? '').toString();
+            // Potong URL biar tidak terlalu panjang
+            final shortUrl = url.length > 80 ? url.substring(url.length - 80) : url;
+            final fullMsg = extra.isNotEmpty ? '$message  →  $extra' : message;
+            if (level == 'ERROR') {
+              logger.error(fullMsg, cat: 'GAME', stack: shortUrl);
+            } else if (level == 'WARN') {
+              logger.warn(fullMsg, cat: 'GAME');
+            } else {
+              logger.info(fullMsg, cat: 'GAME');
+            }
+          } catch (_) {}
+        },
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
+          onWebResourceError: (WebResourceError error) {
+            final logger = DebugLogger();
+            logger.error(
+              'WEBVIEW_RESOURCE_ERR: ${error.description} '
+              '(code ${error.errorCode}, type ${error.errorType}) '
+              '${error.failingUrl ?? ""}',
+              cat: 'GAME',
+            );
+          },
+          onReceivedHttpError: (WebResourceRequest req, WebResourceResponse res) {
+            final logger = DebugLogger();
+            logger.error(
+              'WEBVIEW_HTTP_${res.statusCode}: ${req.uri}',
+              cat: 'GAME',
+            );
+          },
           onPageFinished: (String url) {
             if (mounted) setState(() => _isInitializing = false);
             // Auto-focus canvas
@@ -291,8 +331,11 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   }
 
   Future<void> _initGame() async {
+    final logger = DebugLogger();
     final dir = await getApplicationDocumentsDirectory();
     final gameName = widget.game['title'].toString();
+    final engine = widget.game['engine']?.toString() ?? 'unknown';
+    logger.info('Game start: $gameName (engine: $engine)', cat: 'GAME');
     final gameFolder = Directory('${dir.path}/games/$gameName');
     final indexFile = File('${gameFolder.path}/index.html');
 
@@ -304,6 +347,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
   }
 
   Future<void> _downloadGame(String gameName, Directory gameFolder) async {
+    DebugLogger().info('Download game: $gameName', cat: 'GAME');
     setState(() {
       _isDownloading = true;
       _statusMessage = 'Mengunduh Game $gameName...';
@@ -378,6 +422,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
         setState(() => _downloadProgress = 1.0);
       }
 
+      DebugLogger().success('Download selesai: $gameName', cat: 'GAME');
       setState(() {
         _isDownloading = false;
         _statusMessage = 'Memuat Game...';
@@ -386,6 +431,11 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
       await _loadGameFromLocalhost(gameName);
 
     } catch (e) {
+      DebugLogger().error(
+        'Download gagal: $gameName — $e',
+        cat: 'GAME',
+        stack: e.toString(),
+      );
       if (mounted) {
         setState(() {
           _isDownloading = false;
