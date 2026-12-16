@@ -12,158 +12,253 @@ class _FloatingLogState extends State<FloatingLog> {
   bool _isOpen = false;
   Offset _position = const Offset(16, 100);
   final logger = DebugLogger();
+  String _filter = 'ALL';
+  String _search = '';
+  final _searchCtrl = TextEditingController();
+
+  static const _categories = ['ALL', 'API', 'GAME', 'AUTH', 'ERR', 'SYS'];
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        // Tombol Melayang
-        Positioned(
-          left: _position.dx,
-          top: _position.dy,
-          child: GestureDetector(
-            onPanUpdate: (details) {
-              setState(() {
-                _position += details.delta;
-              });
-            },
-            onTap: () {
-              setState(() => _isOpen = !_isOpen);
-            },
-            child: Container(
-              padding: const EdgeInsets.all(8),
+    return Stack(children: [
+      // ---------- Draggable Button ----------
+      Positioned(
+        left: _position.dx,
+        top: _position.dy,
+        child: GestureDetector(
+          onPanUpdate: (d) => setState(() => _position += d.delta),
+          onTap: () {
+            setState(() => _isOpen = !_isOpen);
+            if (_isOpen) logger.markRead();
+          },
+          child: ValueListenableBuilder<int>(
+            valueListenable: logger.unreadNotifier,
+            builder: (_, unread, __) => Container(
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: _isOpen ? Colors.black87 : const Color(0xFFFF5E3A),
+                color: _isOpen
+                    ? Colors.black87
+                    : (unread > 0 ? Colors.red : const Color(0xFFFF5E3A)),
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 8)],
+                boxShadow: const [
+                  BoxShadow(color: Colors.black45, blurRadius: 8)
+                ],
               ),
-              child: Icon(
-                _isOpen ? Icons.close : Icons.bug_report,
-                color: Colors.white,
-                size: 24,
-              ),
+              child: Stack(children: [
+                Icon(_isOpen ? Icons.close : Icons.bug_report,
+                    color: Colors.white, size: 24),
+                if (unread > 0 && !_isOpen)
+                  Positioned(
+                    right: -6, top: -6,
+                    child: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: const BoxDecoration(
+                          color: Colors.red, shape: BoxShape.circle),
+                      constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                      child: Text('$unread',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+              ]),
             ),
           ),
         ),
-        
-        // Panel Log
-        if (_isOpen)
-          Positioned(
-            left: 16,
-            right: 16,
-            top: 100,
-            height: 400,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.95),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFF5E3A), width: 2),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.5), blurRadius: 20)],
-              ),
-              child: Column(
-                children: [
-                  // Header
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFFF5E3A),
-                      borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.terminal, color: Colors.white, size: 18),
-                        const SizedBox(width: 8),
-                        const Text('Logcat (Debug)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                        const Spacer(),
-                        GestureDetector(
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: logger.getAll()));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('📋 Log berhasil dicopy!'),
-                                backgroundColor: Color(0xFF1E1E1E),
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.all(Radius.circular(8)),
-                                  side: BorderSide(color: Colors.redAccent, width: 1),
-                                ),
-                                duration: Duration(seconds: 3),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(6)),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.copy, color: Colors.white, size: 14),
-                                SizedBox(width: 4),
-                                Text('Copy', style: TextStyle(color: Colors.white, fontSize: 11)),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          onTap: () {
-                            logger.clear();
-                            setState(() {});
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.delete, color: Colors.white, size: 14),
-                                SizedBox(width: 4),
-                                Text('Clear', style: TextStyle(color: Colors.white, fontSize: 11)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Isi Log
-                  Expanded(
-                    child: ValueListenableBuilder<int>(
-                      valueListenable: logger.notifier,
-                      builder: (context, _, __) {
-                        final logs = logger.getLogs();
-                        if (logs.isEmpty) {
-                          return const Center(
-                            child: Text('Belum ada log.\nCoba buka halaman.', style: TextStyle(color: Colors.white54, fontSize: 12), textAlign: TextAlign.center),
-                          );
-                        }
-                        return ListView.builder(
-                          padding: const EdgeInsets.all(8),
-                          itemCount: logs.length,
-                          itemBuilder: (context, i) {
-                            final log = logs[i];
-                            Color color = Colors.white70;
-                            if (log.contains('❌')) color = Colors.redAccent;
-                            else if (log.contains('✅')) color = Colors.greenAccent;
-                            else if (log.contains('⬆️')) color = Colors.cyanAccent;
-                            else if (log.contains('⬇️')) color = Colors.amberAccent;
-                            else if (log.contains('⚠️')) color = Colors.orangeAccent;
+      ),
 
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2),
-                              child: SelectableText(
-                                log,
-                                style: TextStyle(color: color, fontSize: 10, fontFamily: 'monospace', height: 1.4),
-                              ),
-                            );
-                          },
+      // ---------- Panel ----------
+      if (_isOpen)
+        Positioned.fill(
+          child: Container(
+            color: Colors.black.withOpacity(0.92),
+            padding: const EdgeInsets.only(top: 60, left: 6, right: 6, bottom: 6),
+            child: Column(children: [
+              // Header
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFF5E3A),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.terminal, color: Colors.white, size: 18),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text('Debug Log',
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14)),
+                  ),
+                  _hdrBtn('Copy', Icons.copy, () async {
+                    await Clipboard.setData(
+                        ClipboardData(text: logger.getAll(category: _filter)));
+                    _snack('📋 Log disalin ke clipboard');
+                  }),
+                  const SizedBox(width: 6),
+                  _hdrBtn('Export', Icons.share, () async {
+                    await Clipboard.setData(
+                        ClipboardData(text: logger.getExport()));
+                    _snack('📋 Full export disalin! Paste ke notepad/chat');
+                  }),
+                  const SizedBox(width: 6),
+                  _hdrBtn('Clear', Icons.delete_sweep, () {
+                    logger.clear();
+                    setState(() {});
+                  }),
+                ]),
+              ),
+
+              // Search
+              Container(
+                color: const Color(0xFF1E1E1E),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: TextField(
+                  controller: _searchCtrl,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: InputDecoration(
+                    hintText: 'Cari log...',
+                    hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+                    prefixIcon: const Icon(Icons.search,
+                        color: Colors.white54, size: 18),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(6),
+                        borderSide: BorderSide.none),
+                    filled: true,
+                    fillColor: Colors.black26,
+                  ),
+                  onChanged: (v) => setState(() => _search = v.toLowerCase()),
+                ),
+              ),
+
+              // Filter chips
+              Container(
+                color: const Color(0xFF1E1E1E),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: _categories.map((c) {
+                      final active = _filter == c;
+                      final count = c == 'ALL'
+                          ? logger.getLogs().length
+                          : logger.getLogs(category: c).length;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: GestureDetector(
+                          onTap: () => setState(() => _filter = c),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? const Color(0xFFFF5E3A)
+                                  : Colors.white12,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text('$c ($count)',
+                                style: TextStyle(
+                                    color: active
+                                        ? Colors.white
+                                        : Colors.white70,
+                                    fontSize: 11,
+                                    fontWeight: active
+                                        ? FontWeight.bold
+                                        : FontWeight.normal)),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+
+              // Log list
+              Expanded(
+                child: ValueListenableBuilder<int>(
+                  valueListenable: logger.notifier,
+                  builder: (_, __, ___) {
+                    final logs = logger.getLogs(category: _filter).where((l) {
+                      if (_search.isEmpty) return true;
+                      return l.message.toLowerCase().contains(_search) ||
+                          l.category.toLowerCase().contains(_search);
+                    }).toList();
+                    if (logs.isEmpty) {
+                      return const Center(
+                        child: Text('Belum ada log',
+                            style: TextStyle(color: Colors.white54)),
+                      );
+                    }
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(8),
+                      itemCount: logs.length,
+                      itemBuilder: (ctx, i) {
+                        final log = logs[logs.length - 1 - i];
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: GestureDetector(
+                            onLongPress: () async {
+                              await Clipboard.setData(
+                                  ClipboardData(text: log.toText()));
+                              _snack('📋 Baris log disalin');
+                            },
+                            child: SelectableText(
+                              log.toText(),
+                              style: TextStyle(
+                                  color: log.color,
+                                  fontSize: 10,
+                                  fontFamily: 'monospace',
+                                  height: 1.4),
+                            ),
+                          ),
                         );
                       },
-                    ),
-                  ),
-                ],
+                    );
+                  },
+                ),
               ),
-            ),
+            ]),
           ),
-      ],
+        ),
+    ]);
+  }
+
+  Widget _hdrBtn(String label, IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+            color: Colors.white24, borderRadius: BorderRadius.circular(6)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, color: Colors.white, size: 12),
+          const SizedBox(width: 3),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+        ]),
+      ),
     );
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg),
+      duration: const Duration(seconds: 2),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF1E1E1E),
+    ));
   }
 }
