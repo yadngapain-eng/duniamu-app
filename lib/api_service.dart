@@ -56,7 +56,7 @@ class ApiService {
         }
       }
     } catch (e, st) {
-      logger.error(LogCategory.api, 'GET /app_init FAILED',
+      logger.logError(LogCategory.api, 'GET /app_init FAILED',
           msg: e.toString(), stack: st.toString());
     }
   }
@@ -77,7 +77,7 @@ class ApiService {
     final fullUrl = '$baseUrl$path';
     final sw = Stopwatch()..start();
 
-    logger.debug(LogCategory.api, 'GET $path',
+    logger.logDebug(LogCategory.api, 'GET $path',
         ctx: {'url': fullUrl, 'auth': userId != null});
 
     try {
@@ -100,7 +100,7 @@ class ApiService {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         return jsonDecode(res.body);
       } else {
-        logger.warn(LogCategory.api, 'GET $path non-2xx',
+        logger.logWarn(LogCategory.api, 'GET $path non-2xx',
             msg: 'Status ${res.statusCode}',
             ctx: {'body_preview': res.body.substring(0,
                 res.body.length > 200 ? 200 : res.body.length)});
@@ -112,7 +112,7 @@ class ApiService {
         }
       }
     } catch (e, st) {
-      logger.error(LogCategory.api, 'GET $path FAILED',
+      logger.logError(LogCategory.api, 'GET $path FAILED',
           msg: e.toString(), stack: st.toString(),
           ctx: {'url': fullUrl, 'ms': sw.elapsedMilliseconds});
       return {'error': 'Gagal terhubung: $e'};
@@ -125,7 +125,7 @@ class ApiService {
     final fullUrl = '$baseUrl$path';
     final sw = Stopwatch()..start();
 
-    logger.debug(LogCategory.api, 'POST $path',
+    logger.logDebug(LogCategory.api, 'POST $path',
         ctx: {'url': fullUrl, 'auth': userId != null,
               'body_keys': body.keys.toList()});
 
@@ -150,7 +150,7 @@ class ApiService {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         return jsonDecode(res.body);
       } else {
-        logger.warn(LogCategory.api, 'POST $path non-2xx',
+        logger.logWarn(LogCategory.api, 'POST $path non-2xx',
             msg: 'Status ${res.statusCode}');
         try {
           final errData = jsonDecode(res.body);
@@ -160,7 +160,7 @@ class ApiService {
         }
       }
     } catch (e, st) {
-      logger.error(LogCategory.api, 'POST $path FAILED',
+      logger.logError(LogCategory.api, 'POST $path FAILED',
           msg: e.toString(), stack: st.toString(),
           ctx: {'url': fullUrl, 'ms': sw.elapsedMilliseconds});
       return {'error': 'Gagal terhubung: $e'};
