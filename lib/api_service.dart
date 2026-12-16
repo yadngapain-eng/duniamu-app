@@ -31,8 +31,7 @@ class ApiService {
     try {
       final res = await http.get(Uri.parse('$baseUrl/app_init'))
           .timeout(const Duration(seconds: 15));
-      logger.info(
-        LogCategory.api,
+      logger.logInfo(LogCategory.api,
         'GET /app_init → ${res.statusCode}',
         msg: '${sw.elapsedMilliseconds}ms, ${res.body.length}B',
         ctx: {'status': res.statusCode, 'ms': sw.elapsedMilliseconds,
@@ -44,8 +43,7 @@ class ApiService {
           appConfig = data['settings'] ?? {};
           endpoints = data['endpoints'] ?? {};
           business = data['business'] ?? {};
-          logger.info(
-            LogCategory.api,
+          logger.logInfo(LogCategory.api,
             'App config loaded',
             msg: '${appConfig.length} settings, ${endpoints.length} endpoints, '
                  '${business.length} business',
@@ -89,8 +87,7 @@ class ApiService {
         },
       ).timeout(const Duration(seconds: 15));
 
-      logger.info(
-        LogCategory.api,
+      logger.logInfo(LogCategory.api,
         'GET $path → ${res.statusCode}',
         msg: '${sw.elapsedMilliseconds}ms, ${res.body.length}B',
         ctx: {'status': res.statusCode, 'ms': sw.elapsedMilliseconds,
@@ -139,8 +136,7 @@ class ApiService {
         body: jsonEncode(body),
       ).timeout(const Duration(seconds: 15));
 
-      logger.info(
-        LogCategory.api,
+      logger.logInfo(LogCategory.api,
         'POST $path → ${res.statusCode}',
         msg: '${sw.elapsedMilliseconds}ms, ${res.body.length}B',
         ctx: {'status': res.statusCode, 'ms': sw.elapsedMilliseconds,
