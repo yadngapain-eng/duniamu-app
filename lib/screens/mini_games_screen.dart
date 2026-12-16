@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -79,6 +80,8 @@ class MiniGamesScreen extends StatefulWidget {
 class _MiniGamesScreenState extends State<MiniGamesScreen> {
   List<dynamic> _games = [];
   bool _isLoading = true;
+  String _categoryFilter = 'ALL';
+  Map<String, bool> _downloadedStatus = {};
 
   @override
   void initState() {
@@ -101,7 +104,85 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> {
         }
         _isLoading = false;
       });
+      _checkDownloadedStatus();
     }
+  }
+
+  Future<void> _checkDownloadedStatus() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final map = <String, bool>{};
+    for (final g in _games) {
+      final name = g['title'].toString();
+      final f = File('${dir.path}/games/$name/index.html');
+      map[name] = await f.exists();
+    }
+    if (mounted) setState(() => _downloadedStatus = map);
+  }
+
+  List<dynamic> get _filteredGames {
+    if (_categoryFilter == 'ALL') return _games;
+    if (_categoryFilter == 'DOWNLOADED') {
+      return _games.where((g) => _downloadedStatus[g['title']] == true).toList();
+    }
+    if (_categoryFilter == 'NOT_DOWNLOADED') {
+      return _games.where((g) => _downloadedStatus[g['title']] != true).toList();
+    }
+    return _games.where((g) =>
+      (g['engine']?.toString().toLowerCase() ?? 'html5') ==
+      _categoryFilter.toLowerCase()).toList();
+  }
+
+  void _showCategorySheet() {
+    const opts = [
+      ('ALL', 'Semua', Icons.apps),
+      ('DOWNLOADED', 'Terunduh', Icons.download_done),
+      ('NOT_DOWNLOADED', 'Belum Diunduh', Icons.cloud_download),
+      ('flash', 'Flash (SWF)', Icons.flash_on),
+      ('unity', 'Unity WebGL', Icons.videogame_asset),
+      ('godot', 'Godot Web', Icons.games),
+      ('html5', 'HTML5 / Canvas', Icons.html),
+      ('phaser', 'Phaser', Icons.code),
+      ('pixi', 'PixiJS', Icons.auto_awesome),
+      ('cocos', 'Cocos', Icons.widgets),
+      ('laya', 'LayaAir', Icons.layers),
+      ('gdevelop', 'GDevelop', Icons.developer_board),
+      ('other', 'Lainnya', Icons.help_outline),
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF121212),
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Kategori Game',
+                  style: TextStyle(color: Colors.white,
+                      fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+            ...opts.map((o) {
+              final active = _categoryFilter == o.$1;
+              return ListTile(
+                leading: Icon(o.$3,
+                    color: active ? Colors.red : Colors.white70),
+                title: Text(o.$2,
+                    style: TextStyle(
+                        color: active ? Colors.red : Colors.white,
+                        fontWeight: active ? FontWeight.bold : null)),
+                trailing: active
+                    ? const Icon(Icons.check, color: Colors.red)
+                    : null,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _categoryFilter = o.$1);
+                },
+              );
+            }),
+          ],
+        ),
+      ),
+    );
   }
 
   String _formatSize(int bytes) {
@@ -119,6 +200,13 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> {
         title: const Text('Mini Games (Offline)', style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: const Color(0xFF121212),
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.filter_list),
+            tooltip: 'Filter Kategori',
+            onPressed: _showCategorySheet,
+          ),
+        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: Color(0xFFE53935)))
@@ -126,9 +214,9 @@ class _MiniGamesScreenState extends State<MiniGamesScreen> {
             ? const Center(child: Text('Belum ada game tersedia.', style: TextStyle(color: Colors.grey)))
             : ListView.builder(
                 padding: const EdgeInsets.all(16),
-                itemCount: _games.length,
+                itemCount: _filteredGames.length,
                 itemBuilder: (context, i) {
-                  final g = _games[i];
+                  final g = _filteredGames[i];
                   final sizeStr = _formatSize(int.tryParse(g['size']?.toString() ?? '0') ?? 0);
                   
                   return Card(
