@@ -75,3 +75,92 @@
   }
   mkOverlay();
 })();
+
+
+// ===== ERROR CAPTURE BRIDGE =====
+// Kirim semua JS error ke Flutter via JavaScriptChannel 'DuniaLog'
+(function(){
+  if (window.__duniamuLogBridgeReady) return;
+  window.__duniamuLogBridgeReady = true;
+
+  function send(level, msg, extra) {
+    try {
+      if (window.DuniaLog && window.DuniaLog.postMessage) {
+        var payload = {
+          level: level,
+          message: String(msg).substring(0, 1500),
+          url: location.href,
+          extra: extra ? String(extra).substring(0, 500) : ""
+        };
+        window.DuniaLog.postMessage(JSON.stringify(payload));
+      }
+    } catch (e) {}
+  }
+
+  // 1. window.onerror — global JS errors
+  window.addEventListener('error', function(e) {
+    var msg = e.message || (e.error && e.error.message) || "Unknown JS error";
+    var stack = (e.error && e.error.stack) || "";
+    var src = (e.filename || "") + ":" + (e.lineno || 0) + ":" + (e.colno || 0);
+    send("ERROR", "JS_ERROR: " + msg + " @ " + src, stack);
+  }, true);
+
+  // 2. Unhandled promise rejection
+  window.addEventListener('unhandledrejection', function(e) {
+    var r = e.reason;
+    var msg = (r && (r.message || r.toString())) || "Unhandled rejection";
+    var stack = (r && r.stack) || "";
+    send("ERROR", "PROMISE_REJECT: " + msg, stack);
+  });
+
+  // 3. Override console.error / console.warn
+  var _origErr = console.error;
+  var _origWarn = console.warn;
+  console.error = function() {
+    var args = Array.prototype.slice.call(arguments);
+    var msg = args.map(function(a){
+      try { return typeof a === 'string' ? a : JSON.stringify(a); }
+      catch(e){ return String(a); }
+    }).join(" ");
+    send("ERROR", "CONSOLE_ERR: " + msg);
+    _origErr.apply(console, args);
+  };
+  console.warn = function() {
+    var args = Array.prototype.slice.call(arguments);
+    var msg = args.map(function(a){
+      try { return typeof a === 'string' ? a : JSON.stringify(a); }
+      catch(e){ return String(a); }
+    }).join(" ");
+    send("WARN", "CONSOLE_WARN: " + msg);
+    _origWarn.apply(console, args);
+  };
+
+  // 4. Detect WASM compile errors (untuk Unity/Godot OOM)
+  if (window.WebAssembly && WebAssembly.instantiateStreaming) {
+    var _origInstantiate = WebAssembly.instantiateStreaming;
+    WebAssembly.instantiateStreaming = function(promise, imports) {
+      return _origInstantiate.call(this, promise, imports).catch(function(e){
+        send("ERROR", "WASM_FAIL: " + (e.message || e),
+             "Biasanya karena MIME type .wasm salah (harus application/wasm) " +
+             "atau memori device tidak cukup");
+        throw e;
+      });
+    };
+  }
+
+  // 5. Detect WebGL failure (Unity/3D games)
+  try {
+    var _c = document.createElement('canvas');
+    var _gl = _c.getContext('webgl') || _c.getContext('experimental-webgl');
+    if (!_gl) {
+      send("ERROR", "WEBGL_UNSUPPORTED: WebView tidak mendukung WebGL. " +
+           "Game 3D (Unity/Godot) akan blackscreen. " +
+           "Gunakan SurfaceAndroidWebView + hardware acceleration.");
+    }
+  } catch (e) {
+    send("ERROR", "WEBGL_CHECK_ERR: " + e.message);
+  }
+
+  // 6. Report ready
+  send("INFO", "Game JS bridge ready: " + document.title);
+})();
