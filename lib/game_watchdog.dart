@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'debug_logger.dart';
 
-/// Watchdog untuk mendeteksi game stuck / blackscreen.
 class GameWatchdog {
   static final Map<String, Timer> _timers = {};
   static final Map<String, DateTime> _startTimes = {};
   static final Map<String, bool> _frameReceived = {};
   static final Map<String, DateTime> _lastFrame = {};
-  static final Map<String, Duration> _timeout = {};
 
   static void start(String gameName,
       {Duration timeout = const Duration(seconds: 20)}) {
@@ -15,10 +13,9 @@ class GameWatchdog {
     _startTimes[gameName] = DateTime.now();
     _frameReceived[gameName] = false;
     _lastFrame[gameName] = DateTime.now();
-    _timeout[gameName] = timeout;
 
     DebugLogger().startTimer('wd_$gameName');
-    DebugLogger().info(
+    DebugLogger().logInfo(
       LogCategory.watchdog,
       'Watchdog START: $gameName',
       msg: 'Akan trigger CRITICAL jika tidak ada frame dalam ${timeout.inSeconds}s',
@@ -29,7 +26,7 @@ class GameWatchdog {
       if (_frameReceived[gameName] != true) {
         final elapsed =
             DateTime.now().difference(_startTimes[gameName]!).inSeconds;
-        DebugLogger().critical(
+        DebugLogger().logCritical(
           LogCategory.watchdog,
           'GAME STUCK: $gameName',
           msg: 'Tidak ada frame dirender setelah ${elapsed}s. '
@@ -45,7 +42,6 @@ class GameWatchdog {
     });
   }
 
-  /// Dipanggil saat terima FIRST_FRAME dari JS.
   static void frameHeartbeat(String gameName) {
     final now = DateTime.now();
     final wasReceived = _frameReceived[gameName] ?? false;
@@ -58,7 +54,7 @@ class GameWatchdog {
       final start = _startTimes[gameName];
       final elapsed =
           start != null ? now.difference(start).inMilliseconds : 0;
-      DebugLogger().success(
+      DebugLogger().logSuccess(
         LogCategory.watchdog,
         'FIRST FRAME: $gameName',
         msg: 'Game berhasil render dalam ${elapsed}ms',
@@ -67,14 +63,13 @@ class GameWatchdog {
     }
   }
 
-  /// Dipanggil berkala untuk mendeteksi frame gap.
   static void checkFrameGap(String gameName,
       {Duration threshold = const Duration(seconds: 8)}) {
     final last = _lastFrame[gameName];
     if (last == null) return;
     final gap = DateTime.now().difference(last);
     if (gap > threshold) {
-      DebugLogger().warn(
+      DebugLogger().logWarn(
         LogCategory.watchdog,
         'FRAME GAP: $gameName',
         msg: 'Tidak ada frame ${gap.inSeconds}s — game kemungkinan freeze.',
@@ -93,8 +88,7 @@ class GameWatchdog {
     _frameReceived.remove(gameName);
     _startTimes.remove(gameName);
     _lastFrame.remove(gameName);
-    _timeout.remove(gameName);
-    DebugLogger().info(LogCategory.watchdog, 'Watchdog STOP: $gameName');
+    DebugLogger().logInfo(LogCategory.watchdog, 'Watchdog STOP: $gameName');
   }
 
   static void cancelAll() {
