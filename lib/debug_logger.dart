@@ -23,11 +23,11 @@ class LogEntry {
     this.severity = LogSeverity.info,
     required this.category,
     required this.title,
-    required this.message,
+    this.message = '',
     this.stackTrace,
     this.context,
-  }) : id = id ?? '${DateTime.now().microsecondsSinceEpoch}',
-       timestamp = timestamp ?? DateTime.now();
+  })  : id = id ?? '${DateTime.now().microsecondsSinceEpoch}',
+        timestamp = timestamp ?? DateTime.now();
 
   String get icon {
     switch (severity) {
@@ -56,9 +56,7 @@ class LogEntry {
     final dur = duration != null ? ' (${duration!.inMilliseconds}ms)' : '';
     final buf = StringBuffer();
     buf.write('[$t] [$categoryTag] $icon $title$dur');
-    if (message.isNotEmpty && message != title) {
-      buf.write('\n   $message');
-    }
+    if (message.isNotEmpty && message != title) buf.write('\n   $message');
     if (context != null && context!.isNotEmpty) {
       buf.write('\n   CTX: ${jsonEncode(context)}');
     }
@@ -111,30 +109,76 @@ class DebugLogger {
     developer.log(entry.toText(), name: 'Duniamu');
   }
 
-  void debug(LogCategory c, String title,
-          {String msg = '', Map<String, dynamic>? ctx}) =>
+  // ===== NEW STYLE (log*) =====
+  void logDebug(LogCategory c, String title,
+          {String msg = '', Map<String, dynamic>? ctx, String? stack}) =>
       add(LogEntry(category: c, title: title, message: msg,
-                   context: ctx, severity: LogSeverity.debug));
+                   context: ctx, stackTrace: stack, severity: LogSeverity.debug));
 
-  void info(LogCategory c, String title,
+  void logInfo(LogCategory c, String title,
           {String msg = '', Map<String, dynamic>? ctx, String? stack}) =>
       add(LogEntry(category: c, title: title, message: msg,
                    context: ctx, stackTrace: stack, severity: LogSeverity.info));
 
-  void warn(LogCategory c, String title,
+  void logWarn(LogCategory c, String title,
           {String msg = '', Map<String, dynamic>? ctx, String? stack}) =>
       add(LogEntry(category: c, title: title, message: msg,
                    context: ctx, stackTrace: stack, severity: LogSeverity.warn));
 
-  void error(LogCategory c, String title,
+  void logError(LogCategory c, String title,
           {String msg = '', Map<String, dynamic>? ctx, String? stack}) =>
       add(LogEntry(category: c, title: title, message: msg,
                    context: ctx, stackTrace: stack, severity: LogSeverity.error));
 
-  void critical(LogCategory c, String title,
+  void logCritical(LogCategory c, String title,
           {String msg = '', Map<String, dynamic>? ctx, String? stack}) =>
       add(LogEntry(category: c, title: title, message: msg,
                    context: ctx, stackTrace: stack, severity: LogSeverity.critical));
+
+  void logSuccess(LogCategory c, String title,
+          {String msg = '', Map<String, dynamic>? ctx, String? stack}) =>
+      add(LogEntry(category: c, title: title, message: msg,
+                   context: ctx, stackTrace: stack, severity: LogSeverity.info));
+
+  // ===== OLD STYLE (backward compat) =====
+  void info(String msg, {String cat = 'SYS', String? stack}) =>
+      logInfo(_c(cat), msg, stack: stack);
+
+  void warn(String msg, {String cat = 'SYS', String? stack}) =>
+      logWarn(_c(cat), msg, stack: stack);
+
+  void error(String msg, {String cat = 'ERR', String? stack}) =>
+      logError(_c(cat), msg, stack: stack);
+
+  void critical(String msg, {String cat = 'ERR', String? stack}) =>
+      logCritical(_c(cat), msg, stack: stack);
+
+  void success(String msg, {String cat = 'SYS'}) =>
+      logSuccess(_c(cat), msg);
+
+  void debug(String msg, {String cat = 'SYS'}) =>
+      logDebug(_c(cat), msg);
+
+  void request(String msg, {String cat = 'API'}) =>
+      logDebug(_c(cat), msg);
+
+  void response(String msg, {String cat = 'API'}) =>
+      logDebug(_c(cat), msg);
+
+  LogCategory _c(String s) {
+    switch (s.toLowerCase()) {
+      case 'api': return LogCategory.api;
+      case 'game': return LogCategory.game;
+      case 'webview': return LogCategory.webview;
+      case 'ui': return LogCategory.ui;
+      case 'nav': return LogCategory.nav;
+      case 'auth': return LogCategory.auth;
+      case 'perf': return LogCategory.perf;
+      case 'watchdog': return LogCategory.watchdog;
+      case 'user': return LogCategory.user;
+      default: return LogCategory.system;
+    }
+  }
 
   void startTimer(String name) { _timers[name] = DateTime.now(); }
 
@@ -145,17 +189,6 @@ class DebugLogger {
     add(LogEntry(category: c, title: title, message: msg, duration: dur,
                  context: ctx, severity: LogSeverity.info));
     return dur;
-  }
-
-  // Backward compat
-  void success(String msg, {String cat = 'SYS'}) => info(_c(cat), msg);
-  void request(String msg, {String cat = 'API'}) => debug(_c(cat), msg);
-  void response(String msg, {String cat = 'API'}) => debug(_c(cat), msg);
-
-  LogCategory _c(String s) {
-    s = s.toLowerCase();
-    for (final x in LogCategory.values) { if (x.name == s) return x; }
-    return LogCategory.system;
   }
 
   List<LogEntry> getEntries({LogCategory? category, LogSeverity? minSeverity,
@@ -200,8 +233,7 @@ class DebugLogger {
   List<LogEntry> getAllEntries() => List.unmodifiable(_logs);
 
   void markRead() {
-    _unreadCritical = 0; _unreadError = 0;
-    unreadNotifier.value = 0;
+    _unreadCritical = 0; _unreadError = 0; unreadNotifier.value = 0;
   }
 
   void clear() {
