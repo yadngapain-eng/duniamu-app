@@ -73,6 +73,7 @@ jobs:
               text = open(app_gradle).read()
               if app_gradle.endswith(".kts"):
                   text = re.sub(r"minSdk\s*=\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 26", text)
+                  text = re.sub(r"compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)", "compileSdk = 35", text)
                   if "compileOptions" not in text:
                       text = text.replace(
                           "android {\n",
@@ -81,6 +82,7 @@ jobs:
                       )
               else:
                   text = re.sub(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 26", text)
+                  text = re.sub(r"compileSdkVersion\s+(?:flutter\.compileSdkVersion|\d+)", "compileSdkVersion 35", text)
                   if "compileOptions" not in text:
                       text = text.replace(
                           "android {\n",
