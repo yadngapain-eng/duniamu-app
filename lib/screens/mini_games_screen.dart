@@ -9,6 +9,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../api_service.dart';
 import '../debug_logger.dart';
+import '../game_watchdog.dart';
 
 // ==========================================
 // SERVER HTTP LOKAL (MENYAJIKAN RUFFLE & GAME)
@@ -286,8 +287,14 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
             // Potong URL biar tidak terlalu panjang
             final shortUrl = url.length > 80 ? url.substring(url.length - 80) : url;
             final fullMsg = extra.isNotEmpty ? '$message  →  $extra' : message;
+            if (message.startsWith('FIRST_FRAME')) {
+              GameWatchdog.frameHeartbeat(widget.game['title'].toString());
+            } else if (message.startsWith('FRAME_HEARTBEAT')) {
+              GameWatchdog.frameHeartbeat(widget.game['title'].toString());
+            }
             if (level == 'ERROR') {
-              logger.error(fullMsg, cat: 'GAME', stack: shortUrl);
+              logger.error(LogCategory.game, fullMsg,
+                  msg: 'URL: $shortUrl', stack: shortUrl);
             } else if (level == 'WARN') {
               logger.warn(fullMsg, cat: 'GAME');
             } else {
@@ -335,7 +342,10 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
     final dir = await getApplicationDocumentsDirectory();
     final gameName = widget.game['title'].toString();
     final engine = widget.game['engine']?.toString() ?? 'unknown';
-    logger.info('Game start: $gameName (engine: $engine)', cat: 'GAME');
+    logger.info(LogCategory.game, 'Game start: $gameName',
+        msg: 'Engine: $engine',
+        ctx: {'game': gameName, 'engine': engine});
+    GameWatchdog.start(gameName);
     final gameFolder = Directory('${dir.path}/games/$gameName');
     final indexFile = File('${gameFolder.path}/index.html');
 
