@@ -293,7 +293,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
               GameWatchdog.frameHeartbeat(widget.game['title'].toString());
             }
             if (level == 'ERROR') {
-              logger.error(LogCategory.game, fullMsg,
+              logger.logError(LogCategory.game, fullMsg,
                   msg: 'URL: $shortUrl', stack: shortUrl);
             } else if (level == 'WARN') {
               logger.warn(fullMsg, cat: 'GAME');
@@ -335,7 +335,7 @@ class _GamePlayerScreenState extends State<GamePlayerScreen> {
     final dir = await getApplicationDocumentsDirectory();
     final gameName = widget.game['title'].toString();
     final engine = widget.game['engine']?.toString() ?? 'unknown';
-    logger.info(LogCategory.game, 'Game start: $gameName',
+    logger.logInfo(LogCategory.game, 'Game start: $gameName',
         msg: 'Engine: $engine',
         ctx: {'game': gameName, 'engine': engine});
     GameWatchdog.start(gameName);
