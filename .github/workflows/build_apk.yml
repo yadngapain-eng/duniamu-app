@@ -98,56 +98,46 @@ jobs:
       
       # === INJECT SEMUA PERMISSION ===
       - name: Force compileSdk 36 for all subprojects + disable minify
-      run: |
-        python3 <<'PY'
-        import os, re
-
-        # 1. Subprojects compileSdk 36
-        root_gradle = 'android/build.gradle.kts'
-        if os.path.exists(root_gradle):
-            content = open(root_gradle).read()
-            if 'forceCompileSdk' not in content:
-                block = """
+        run: |
+          python3 <<'PY'
+          import os
+          root_gradle = 'android/build.gradle.kts'
+          if os.path.exists(root_gradle):
+              content = open(root_gradle).read()
+              if 'forceCompileSdk' not in content:
+                  block = """
 
 // forceCompileSdk — override compileSdk for all plugins
 subprojects {
     afterEvaluate {
         val androidExt = extensions.findByName("android") ?: return@afterEvaluate
         try {
-            androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaObjectType)
+            androidExt.javaClass.getMethod("setCompileSdk", Int::class.java)
                 .invoke(androidExt, 36)
-        } catch (_: Exception) {
-            try {
-                androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
-                    .invoke(androidExt, 36)
-            } catch (_: Exception) {}
+            println("Force compileSdk=36 for " + project.name)
+        } catch (e: Exception) {
+            println("Failed force compileSdk for " + project.name + ": " + e.message)
         }
     }
 }
 """
-                content = content + block
-                open(root_gradle, 'w').write(content)
-                print('✅ subprojects compileSdk 36 override added')
-        else:
-            print('⚠️ android/build.gradle.kts not found')
+                  content = content + block
+                  open(root_gradle, 'w').write(content)
+                  print('subprojects compileSdk 36 override added')
+          app_gradle = 'android/app/build.gradle.kts'
+          if os.path.exists(app_gradle):
+              content = open(app_gradle).read()
+              if 'isMinifyEnabled' not in content and 'release {' in content:
+                  content = content.replace(
+                      'release {',
+                      'release {\n            isMinifyEnabled = false\n            isShrinkResources = false',
+                      1
+                  )
+                  open(app_gradle, 'w').write(content)
+                  print('minify disabled')
+          PY
 
-        # 2. Disable R8 minify
-        app_gradle = 'android/app/build.gradle.kts'
-        if os.path.exists(app_gradle):
-            content = open(app_gradle).read()
-            if 'isMinifyEnabled' not in content:
-                if 'release {' in content:
-                    content = content.replace(
-                        'release {',
-                        'release {\n            isMinifyEnabled = false\n            isShrinkResources = false',
-                        1
-                    )
-                    open(app_gradle, 'w').write(content)
-                    print('✅ minify disabled for release build')
-        else:
-            print('⚠️ android/app/build.gradle.kts not found')
-        PY
-    - name: Inject ALL permissions to AndroidManifest
+      - name: Inject ALL permissions to AndroidManifest
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           cat > /tmp/permissions.xml << 'EOF'
@@ -163,12 +153,11 @@ subprojects {
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
               <uses-permission android:name="android.permission.CAMERA"/>
           EOF
-          # Sisipkan permissions SEBELUM <application
           awk '/<application/ { while ((getline line < "/tmp/permissions.xml") > 0) print line; close("/tmp/permissions.xml") } { print }' $MANIFEST > /tmp/new_manifest.xml
           mv /tmp/new_manifest.xml $MANIFEST
           echo "=== AndroidManifest.xml setelah inject ==="
           cat $MANIFEST
-      
+
       - name: Restore custom icons
         run: |
           for folder in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
