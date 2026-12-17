@@ -92,40 +92,10 @@ jobs:
               open(app_gradle, "w").write(text)
           PY
 
-      - name: Force compileSdk 36 for all subprojects + disable minify
+      - name: Disable minify
         run: |
           python3 <<'PY'
           import os
-          root_gradle = "android/build.gradle.kts"
-          if os.path.exists(root_gradle):
-              content = open(root_gradle).read()
-              if "forceCompileSdk" not in content:
-                  block = (
-                      "\n\n// forceCompileSdk - use plugins.withId (safer than afterEvaluate)\n"
-                      "subprojects {\n"
-                      "    plugins.withId(\"com.android.library\") {\n"
-                      "        try {\n"
-                      "            val androidExt = extensions.findByName(\"android\")\n"
-                      "            androidExt?.javaClass?.getMethod(\"setCompileSdk\", Int::class.java)?.invoke(androidExt, 36)\n"
-                      "            println(\"Force compileSdk=36 for \" + project.name)\n"
-                      "        } catch (e: Exception) {\n"
-                      "            println(\"Failed force compileSdk for \" + project.name + \": \" + e.message)\n"
-                      "        }\n"
-                      "    }\n"
-                      "    plugins.withId(\"com.android.application\") {\n"
-                      "        try {\n"
-                      "            val androidExt = extensions.findByName(\"android\")\n"
-                      "            androidExt?.javaClass?.getMethod(\"setCompileSdk\", Int::class.java)?.invoke(androidExt, 36)\n"
-                      "            println(\"Force compileSdk=36 for \" + project.name)\n"
-                      "        } catch (e: Exception) {\n"
-                      "            println(\"Failed force compileSdk for \" + project.name + \": \" + e.message)\n"
-                      "        }\n"
-                      "    }\n"
-                      "}\n"
-                  )
-                  content = content + block
-                  open(root_gradle, "w").write(content)
-                  print("subprojects compileSdk 36 override added (plugins.withId)")
           app_gradle = "android/app/build.gradle.kts"
           if os.path.exists(app_gradle):
               content = open(app_gradle).read()
@@ -184,6 +154,80 @@ jobs:
 
       - name: Get Packages
         run: flutter pub get
+
+      - name: Patch plugin compileSdk (fix AAR metadata)
+        run: |
+          python3 <<'PY'
+          import glob, os, re
+
+          patched_files = []
+          # Try multiple pub-cache locations
+          bases = [
+              "/home/runner/.pub-cache/hosted/pub.dev",
+              os.path.expanduser("~/.pub-cache/hosted/pub.dev"),
+              "/root/.pub-cache/hosted/pub.dev",
+          ]
+
+          for base in bases:
+              if not os.path.exists(base):
+                  continue
+              for gradle_file in glob.glob(f"{base}/*/android/build.gradle*"):
+                  try:
+                      content = open(gradle_file).read()
+                      original = content
+
+                      # Kotlin DSL (.kts) patterns
+                      if gradle_file.endswith(".kts"):
+                          # compileSdk = N or compileSdk = flutter.compileSdkVersion
+                          content = re.sub(
+                              r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)',
+                              'compileSdk = 36',
+                              content,
+                          )
+                          # compileSdkVersion(N) form
+                          content = re.sub(
+                              r'compileSdkVersion\s*\(\s*(?:flutter\.compileSdkVersion|\d+)\s*\)',
+                              'compileSdk = 36',
+                              content,
+                          )
+                      else:
+                          # Groovy DSL patterns
+                          content = re.sub(
+                              r'compileSdkVersion\s+(?:flutter\.compileSdkVersion|\d+)',
+                              'compileSdkVersion 36',
+                              content,
+                          )
+                          content = re.sub(
+                              r'compileSdkVersion\s*=\s*(?:flutter\.compileSdkVersion|\d+)',
+                              'compileSdkVersion 36',
+                              content,
+                          )
+                          content = re.sub(
+                              r'compileSdk\s+(?:flutter\.compileSdkVersion|\d+)',
+                              'compileSdk 36',
+                              content,
+                          )
+                          content = re.sub(
+                              r'compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)',
+                              'compileSdk 36',
+                              content,
+                          )
+
+                      if content != original:
+                          open(gradle_file, "w").write(content)
+                          plugin_name = gradle_file.split("/")[-3]
+                          patched_files.append(plugin_name)
+                          print(f"Patched: {plugin_name}")
+                  except Exception as e:
+                      print(f"Error: {gradle_file}: {e}")
+
+          print(f"\nTotal patched: {len(patched_files)}")
+          PY
+
+      - name: Verify plugin compileSdk
+        run: |
+          echo "=== Checking plugin compileSdk values ==="
+          grep -r "compileSdk" /home/runner/.pub-cache/hosted/pub.dev/*/android/build.gradle* 2>/dev/null | head -30 || true
 
       - name: Analyze Dart
         run: flutter analyze lib/ --no-fatal-warnings --no-fatal-infos || true
