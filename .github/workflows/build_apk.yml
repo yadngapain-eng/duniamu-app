@@ -10,28 +10,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
           java-version: '17'
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.3'
           channel: 'stable'
+
       - name: Install Android API 36
         run: |
-          export ANDROID_HOME=/usr/local/lib/android/sdk && export ANDROID_SDK_ROOT=$ANDROID_HOME && export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/tools/bin:$ANDROID_HOME/platform-tools:$PATH" && yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          export ANDROID_HOME=/usr/local/lib/android/sdk && export ANDROID_SDK_ROOT=$ANDROID_HOME && export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/tools/bin:$ANDROID_HOME/platform-tools:$PATH" && sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_SDK_ROOT=$ANDROID_HOME
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/tools/bin:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
       - name: Backup custom icons
         run: |
           mkdir -p /tmp/custom_icons
           cp -r android/app/src/main/res/mipmap-* /tmp/custom_icons/ 2>/dev/null || true
-      
+
       - name: Clean android folder
         run: |
           rm -rf android test .idea README.md analysis_options.yaml
-      
+
       - name: Generate Android
         run: |
           flutter create . --platforms=android --project-name=duniamu_app --org=duniamu.app.com
@@ -39,9 +45,7 @@ jobs:
       - name: Configure Android
         run: |
           python3 <<'PY'
-          import re
-
-          import os
+          import os, re
 
           gradle_properties = "android/gradle.properties"
           text = open(gradle_properties).read()
@@ -50,7 +54,7 @@ jobs:
               open(gradle_properties, "w").write(text)
 
           build_gradle = next(
-              (path for path in ("android/build.gradle.kts", "android/build.gradle") if os.path.exists(path)),
+              (p for p in ("android/build.gradle.kts", "android/build.gradle") if os.path.exists(p)),
               None,
           )
           if build_gradle:
@@ -62,15 +66,10 @@ jobs:
                   else:
                       text = text.replace("google()", 'google()\n        maven { url "https://maven.mozilla.org/maven2/" }')
                       text = text.replace("mavenCentral()", 'mavenCentral()\n        maven { url "https://maven.mozilla.org/maven2/" }')
-              if build_gradle.endswith(".kts"):
-                  if "tasks.withType<JavaCompile>" not in text:
-                      text += "\n\nsubprojects {\n    tasks.withType<JavaCompile>().configureEach {\n        sourceCompatibility = JavaVersion.VERSION_1_8.toString()\n        targetCompatibility = JavaVersion.VERSION_1_8.toString()\n    }\n    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {\n        compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)\n    }\n}\n"
-              elif "tasks.withType(JavaCompile)" not in text:
-                  text += "\n\nsubprojects {\n    tasks.withType(JavaCompile).configureEach {\n        sourceCompatibility = JavaVersion.VERSION_1_8\n        targetCompatibility = JavaVersion.VERSION_1_8\n    }\n    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n        kotlinOptions.jvmTarget = \"1.8\"\n    }\n}\n"
               open(build_gradle, "w").write(text)
 
           app_gradle = next(
-              (path for path in ("android/app/build.gradle.kts", "android/app/build.gradle") if os.path.exists(path)),
+              (p for p in ("android/app/build.gradle.kts", "android/app/build.gradle") if os.path.exists(p)),
               None,
           )
           if app_gradle:
@@ -95,46 +94,44 @@ jobs:
                       )
               open(app_gradle, "w").write(text)
           PY
-      
-      # === INJECT SEMUA PERMISSION ===
+
       - name: Force compileSdk 36 for all subprojects + disable minify
         run: |
           python3 <<'PY'
           import os
-          root_gradle = 'android/build.gradle.kts'
+          root_gradle = "android/build.gradle.kts"
           if os.path.exists(root_gradle):
               content = open(root_gradle).read()
-              if 'forceCompileSdk' not in content:
-                  block = """
-
-// forceCompileSdk — override compileSdk for all plugins
-subprojects {
-    afterEvaluate {
-        val androidExt = extensions.findByName("android") ?: return@afterEvaluate
-        try {
-            androidExt.javaClass.getMethod("setCompileSdk", Int::class.java)
-                .invoke(androidExt, 36)
-            println("Force compileSdk=36 for " + project.name)
-        } catch (e: Exception) {
-            println("Failed force compileSdk for " + project.name + ": " + e.message)
-        }
-    }
-}
-"""
+              if "forceCompileSdk" not in content:
+                  block = (
+                      "\n\n// forceCompileSdk - override compileSdk for all plugins\n"
+                      "subprojects {\n"
+                      "    afterEvaluate {\n"
+                      "        val androidExt = extensions.findByName(\"android\") ?: return@afterEvaluate\n"
+                      "        try {\n"
+                      "            androidExt.javaClass.getMethod(\"setCompileSdk\", Int::class.java)\n"
+                      "                .invoke(androidExt, 36)\n"
+                      "            println(\"Force compileSdk=36 for \" + project.name)\n"
+                      "        } catch (e: Exception) {\n"
+                      "            println(\"Failed force compileSdk for \" + project.name + \": \" + e.message)\n"
+                      "        }\n"
+                      "    }\n"
+                      "}\n"
+                  )
                   content = content + block
-                  open(root_gradle, 'w').write(content)
-                  print('subprojects compileSdk 36 override added')
-          app_gradle = 'android/app/build.gradle.kts'
+                  open(root_gradle, "w").write(content)
+                  print("subprojects compileSdk 36 override added")
+          app_gradle = "android/app/build.gradle.kts"
           if os.path.exists(app_gradle):
               content = open(app_gradle).read()
-              if 'isMinifyEnabled' not in content and 'release {' in content:
+              if "isMinifyEnabled" not in content and "release {" in content:
                   content = content.replace(
-                      'release {',
-                      'release {\n            isMinifyEnabled = false\n            isShrinkResources = false',
-                      1
+                      "release {",
+                      "release {\n            isMinifyEnabled = false\n            isShrinkResources = false",
+                      1,
                   )
-                  open(app_gradle, 'w').write(content)
-                  print('minify disabled')
+                  open(app_gradle, "w").write(content)
+                  print("minify disabled")
           PY
 
       - name: Inject ALL permissions to AndroidManifest
@@ -155,7 +152,6 @@ subprojects {
           EOF
           awk '/<application/ { while ((getline line < "/tmp/permissions.xml") > 0) print line; close("/tmp/permissions.xml") } { print }' $MANIFEST > /tmp/new_manifest.xml
           mv /tmp/new_manifest.xml $MANIFEST
-          echo "=== AndroidManifest.xml setelah inject ==="
           cat $MANIFEST
 
       - name: Restore custom icons
@@ -165,38 +161,36 @@ subprojects {
               cp /tmp/custom_icons/$folder/*.png android/app/src/main/res/$folder/ 2>/dev/null || true
             fi
           done
-      
+
       - name: Update label
         run: |
           sed -i 's/android:label="duniamu_app"/android:label="Duniamu"/' android/app/src/main/AndroidManifest.xml
-          # Izinkan Cleartext HTTP untuk Localhost Server (WebView)
           sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+
       - name: Add TTS Queries to Manifest
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          # Cari tag penutup manifest dan sisipkan queries TTS sebelum penutup
           if ! grep -q "android.intent.action.TTS_SERVICE" $MANIFEST; then
             sed -i 's|</manifest>|    <queries>\n        <intent>\n            <action android:name="android.intent.action.TTS_SERVICE" />\n        </intent>\n    </queries>\n</manifest>|' $MANIFEST
           fi
 
-      
       - name: Clean Flutter
         run: flutter clean
 
       - name: Get Packages
         run: flutter pub get
-      
+
       - name: Analyze Dart
         run: flutter analyze lib/ --no-fatal-warnings --no-fatal-infos || true
         continue-on-error: true
 
       - name: Build APK
         run: flutter build apk --release
-      
+
       - name: Rename APK
         run: |
           mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/duniamu.apk
-      
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
