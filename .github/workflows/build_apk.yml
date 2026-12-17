@@ -197,6 +197,10 @@ subprojects {
       - name: Get Packages
         run: flutter pub get
       
+      - name: Analyze Dart
+        run: flutter analyze lib/ --no-fatal-warnings --no-fatal-infos || true
+        continue-on-error: true
+
       - name: Build APK
         run: flutter build apk --release
       
