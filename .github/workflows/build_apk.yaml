@@ -1,0 +1,39 @@
+      - name: Configure Android
+        run: |
+          python3 <<'PY'
+          import os, re
+          # ... 现有的 gradle.properties 和 maven 仓库配置 ...
+
+          app_gradle = next(
+              (p for p in ("android/app/build.gradle.kts", "android/app/build.gradle") if os.path.exists(p)),
+              None,
+          )
+          if app_gradle:
+              text = open(app_gradle).read()
+              if app_gradle.endswith(".kts"):
+                  # 设置 minSdk, compileSdk (现有逻辑)
+                  text = re.sub(r"minSdk\s*=\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 26", text)
+                  text = re.sub(r"compileSdk\s*=\s*(?:flutter\.compileSdkVersion|\d+)", "compileSdk = 36", text)
+                  # **新增：在 defaultConfig 中设置 versionCode**
+                  if "versionCode" not in text:
+                      text = re.sub(
+                          r"(defaultConfig\s*\{)",
+                          r"\1\n        versionCode = 1",
+                          text,
+                          count=1
+                      )
+                  # ... 现有的 compileOptions 逻辑 ...
+              else:
+                  # Groovy DSL 逻辑类似
+                  text = re.sub(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 26", text)
+                  text = re.sub(r"compileSdkVersion\s+(?:flutter\.compileSdkVersion|\d+)", "compileSdkVersion 36", text)
+                  if "versionCode" not in text:
+                      text = re.sub(
+                          r"(defaultConfig\s*\{)",
+                          r"\1\n        versionCode 1",
+                          text,
+                          count=1
+                      )
+                  # ... 现有的 compileOptions 逻辑 ...
+              open(app_gradle, "w").write(text)
+          PY
